@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [1.7.4](https://github.com/maxgfr/ultrawatch/compare/v1.7.3...v1.7.4) (2026-11-30)
+
+
+### Bug Fixes
+
+* **engine:** update shared engines and maintenance tool ([9e7a720](https://github.com/maxgfr/ultrawatch/commit/9e7a720989811536ffd16d3aa5c849c9e9cde8ce))
+
 ## [1.7.3](https://github.com/maxgfr/ultrawatch/compare/v1.7.2...v1.7.3) (2026-11-27)
 
 
