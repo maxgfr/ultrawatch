@@ -9607,7 +9607,7 @@ function pagesIn(dir) {
 }
 
 // src/version.ts
-var VERSION = "1.7.5";
+var VERSION = "1.7.6";
 
 // src/cli.ts
 var HELP = `ultrawatch v${VERSION} (webindex ${ENGINE_VERSION})
