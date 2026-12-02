@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [1.7.5](https://github.com/maxgfr/ultrawatch/compare/v1.7.4...v1.7.5) (2026-12-02)
+
+
+### Bug Fixes
+
+* **engine:** use the engine's stamp parsing and local-file runs ([#28](https://github.com/maxgfr/ultrawatch/issues/28)) ([d0b50ce](https://github.com/maxgfr/ultrawatch/commit/d0b50cea2ec7b302d7ee646ad2d60b80cfc08a7b)), closes [#27](https://github.com/maxgfr/ultrawatch/issues/27)
+
 ## [1.7.4](https://github.com/maxgfr/ultrawatch/compare/v1.7.3...v1.7.4) (2026-11-30)
 
 
