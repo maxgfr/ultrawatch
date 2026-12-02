@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "../src/cli.js";
-import { markdownToHtml, runHtml, stampSeconds, summaryToHtml } from "../src/html.js";
+import { stampSeconds } from "../src/engine.js";
+import { markdownToHtml, runHtml, summaryToHtml } from "../src/html.js";
 
 const TED = join(import.meta.dirname, "..", "evals", "cases", "ted");
 let dir: string;

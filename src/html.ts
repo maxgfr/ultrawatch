@@ -7,12 +7,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { formatStamp, readVideoRun, type VideoSegment } from "./engine.js";
+import { formatStamp, readVideoRun, stampSeconds, type VideoSegment } from "./engine.js";
 import { OVERVIEW_CSS, OVERVIEW_SCRIPT, type OverviewLabels, overviewHtml } from "./overview.js";
 import { PLAYER_CSS, PLAYER_SCRIPT, type PlayerLabels, playerHtml } from "./player.js";
-import { stampSeconds } from "./stamps.js";
-
-export { stampSeconds };
 
 interface Frame {
   file: string;
@@ -272,8 +269,8 @@ function href(target: string, pageDir: string): string {
   return pathToFileURL(target).href;
 }
 
-function player(meta: { webpageUrl: string; file?: unknown }, pageDir: string, L: Labels): { html: string; kind: string } {
-  const file = typeof meta.file === "string" && existsSync(meta.file) ? meta.file : undefined;
+function player(meta: { webpageUrl: string; file?: string }, pageDir: string, L: Labels): { html: string; kind: string } {
+  const file = meta.file && existsSync(meta.file) ? meta.file : undefined;
   const youtubeId = /[?&]v=([A-Za-z0-9_-]{11})/.exec(meta.webpageUrl)?.[1];
   return playerHtml({ file: file && href(file, pageDir), youtubeId, pageUrl: meta.webpageUrl }, L);
 }
@@ -295,7 +292,7 @@ export interface HtmlOptions {
 export function runHtml(runDir: string, opts: HtmlOptions): { html: string } | { error: string } {
   const run = readVideoRun(runDir);
   if (!run) return { error: `no video run in ${runDir} — fetch the video first` };
-  const meta = run.meta as typeof run.meta & { file?: unknown; via?: string };
+  const meta = run.meta;
   const segments: VideoSegment[] = run.segments;
   const pageDir = dirname(opts.to);
   // Frames only on request: on a talking-head video they add nothing but weight.
