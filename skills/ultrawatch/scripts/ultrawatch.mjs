@@ -29,24 +29,28 @@ import { join as join5, resolve } from "path";
 import { randomUUID } from "crypto";
 import { copyFileSync, cpSync, existsSync as existsSync4, mkdirSync as mkdirSync3, readdirSync as readdirSync4, readFileSync as readFileSync6, renameSync as renameSync2, rmSync as rmSync3 } from "fs";
 import { join as join6, resolve as resolve2 } from "path";
-import { join as join7 } from "path";
-import { basename } from "path";
-import { createHash, randomBytes } from "crypto";
+import { createHash } from "crypto";
+import { existsSync as existsSync5, readdirSync as readdirSync5, readFileSync as readFileSync7, statSync as statSync2 } from "fs";
+import { basename, dirname as dirname2, extname, join as join7, resolve as resolve3 } from "path";
+import { pathToFileURL } from "url";
+import { join as join8 } from "path";
+import { basename as basename2 } from "path";
+import { createHash as createHash2, randomBytes } from "crypto";
 import { EventEmitter } from "events";
-import { accessSync, constants, statSync as statSync2 } from "fs";
+import { accessSync, constants, statSync as statSync3 } from "fs";
 import { homedir } from "os";
 import { posix, win32 } from "path";
-import { chmodSync as chmodSync2, copyFileSync as copyFileSync2, existsSync as existsSync5, lstatSync as lstatSync2, mkdirSync as mkdirSync4, readdirSync as readdirSync5, readFileSync as readFileSync7, realpathSync, rmSync as rmSync4, statSync as statSync3, writeFileSync as writeFileSync5 } from "fs";
+import { chmodSync as chmodSync2, copyFileSync as copyFileSync2, existsSync as existsSync6, lstatSync as lstatSync2, mkdirSync as mkdirSync4, readdirSync as readdirSync6, readFileSync as readFileSync8, realpathSync, rmSync as rmSync4, statSync as statSync4, writeFileSync as writeFileSync5 } from "fs";
 import { homedir as homedir2 } from "os";
-import { basename as basename2, join as join8, resolve as resolve3, sep } from "path";
+import { basename as basename3, join as join9, resolve as resolve4, sep } from "path";
 import { randomUUID as randomUUID2 } from "crypto";
-import { appendFileSync, closeSync, existsSync as existsSync6, linkSync, openSync, readFileSync as readFileSync8, renameSync as renameSync3, rmSync as rmSync5, statSync as statSync4, unlinkSync as unlinkSync2, writeSync } from "fs";
-import { join as join9 } from "path";
+import { appendFileSync, closeSync, existsSync as existsSync7, linkSync, openSync, readFileSync as readFileSync9, renameSync as renameSync3, rmSync as rmSync5, statSync as statSync5, unlinkSync as unlinkSync2, writeSync } from "fs";
+import { join as join10 } from "path";
 import { spawn as nodeSpawn } from "child_process";
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from "fs/promises";
-import { existsSync as existsSync7, statSync as statSync5 } from "fs";
-import { isAbsolute as isAbsolute2, join as join10 } from "path";
-import { join as join11 } from "path";
+import { existsSync as existsSync8, statSync as statSync6 } from "fs";
+import { isAbsolute as isAbsolute2, join as join11 } from "path";
+import { join as join12 } from "path";
 import { createContext, Script } from "vm";
 import { promisify } from "util";
 import { gunzip } from "zlib";
@@ -922,7 +926,7 @@ function have(cmd) {
 function shAsync(cmd, args, opts = {}) {
   const timeoutMs = Math.min(opts.timeoutMs ?? defaultTimeoutMs(), MAX_TIMER_MS);
   if (opts.signal?.aborted) return Promise.resolve({ ok: false, status: 130, stdout: "", stderr: "aborted" });
-  return new Promise((resolve9) => {
+  return new Promise((resolve10) => {
     let settled = false;
     let timer;
     let onAbort;
@@ -931,7 +935,7 @@ function shAsync(cmd, args, opts = {}) {
       settled = true;
       clearTimeout(timer);
       if (onAbort) opts.signal?.removeEventListener("abort", onAbort);
-      resolve9(r);
+      resolve10(r);
     };
     let child;
     try {
@@ -1277,8 +1281,8 @@ function whisperSegments(json2) {
   }
 }
 function whisperLanguage(tag) {
-  const base2 = tag?.toLowerCase().split(/[-_]/)[0];
-  return base2 && /^[a-z]{2,3}$/.test(base2) ? base2 : void 0;
+  const base3 = tag?.toLowerCase().split(/[-_]/)[0];
+  return base3 && /^[a-z]{2,3}$/.test(base3) ? base3 : void 0;
 }
 async function whisperTranscribe(info, language, run2, signal, knownOnly = false) {
   if (whisperBudgetLeft() <= 0) return { declined: "budget" };
@@ -1486,6 +1490,15 @@ function formatStamp(seconds3) {
   const s = t % 60;
   return h ? `${h}:${pad2(m)}:${pad2(s)}` : `${pad2(m)}:${pad2(s)}`;
 }
+function stampSeconds(stamp) {
+  const m = STAMP.exec(stamp.trim());
+  if (!m) return void 0;
+  const h = m[1] === void 0 ? 0 : Number(m[1]);
+  const min = Number(m[2]);
+  const s = Number(m[3]);
+  if (s > 59 || m[1] !== void 0 && min > 59) return void 0;
+  return h * 3600 + min * 60 + s;
+}
 function source(t) {
   if (!t.via) return void 0;
   const site = t.meta?.site ?? "youtube";
@@ -1521,12 +1534,14 @@ function transcriptMarkdown(t) {
   }
   return [...head, ...body].join("\n").trimEnd() + "\n";
 }
+var STAMP;
 var VIA_LABEL;
 var paragraph;
 var baseLang;
 var init_markdown = __esm({
   "src/video/markdown.ts"() {
     "use strict";
+    STAMP = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/;
     VIA_LABEL = {
       "manual-subs": "manual subtitles",
       "auto-subs": "YouTube auto-captions",
@@ -1916,8 +1931,8 @@ var init_text = __esm({
       z: "z\u017A\u017C\u017E"
     };
     BASE_OF = /* @__PURE__ */ new Map();
-    for (const [base2, cls] of Object.entries(ACCENT_CLASSES)) {
-      for (const ch of cls) BASE_OF.set(ch, base2);
+    for (const [base3, cls] of Object.entries(ACCENT_CLASSES)) {
+      for (const ch of cls) BASE_OF.set(ch, base3);
     }
     NON_ASCII = /[\u0080-\uffff]/;
     MAX_PATTERNS = 24;
@@ -2434,10 +2449,13 @@ async function extractFrames(runDir, opts = {}) {
   if (!deps.have("ffmpeg")) return { ok: false, reason: "frames need ffmpeg" };
   const effort = opts.effort ?? "med";
   const { meta, segments } = run2;
-  const source2 = videoSource(opts.url ?? meta.webpageUrl, { anySite: !opts.knownHostsOnly });
-  if (!source2) return { ok: false, reason: `the run in ${runDir} names no page this may download the video from` };
+  const local2 = opts.file === void 0 ? void 0 : resolve2(opts.file);
+  if (local2 !== void 0 && !existsSync4(local2)) return { ok: false, reason: `no video file at ${local2}` };
+  const source2 = local2 === void 0 ? videoSource(opts.url ?? meta.webpageUrl, { anySite: !opts.knownHostsOnly }) : void 0;
+  if (local2 === void 0 && !source2) return { ok: false, reason: `the run in ${runDir} names no page this may download the video from` };
   const duration = meta.duration ?? 0;
-  const extract = async (tmp) => {
+  const download = async (tmp) => {
+    if (local2 !== void 0) return { input: local2 };
     const dl = await downloadMedia(["-f", VIDEO_FORMAT, "--no-playlist"], tmp, "video", {
       run: deps.run,
       url: source2.url,
@@ -2445,14 +2463,19 @@ async function extractFrames(runDir, opts = {}) {
       timeoutMs: FRAMES_TIMEOUT_MS,
       signal: opts.signal
     });
-    if (opts.signal?.aborted) return { ok: false, reason: "cancelled" };
-    if ("error" in dl) return { ok: false, reason: `the video download failed: ${dl.error}` };
-    const video = dl.file;
-    const input = join6(tmp, video);
+    if (opts.signal?.aborted) return { error: "cancelled" };
+    if ("error" in dl) return { error: `the video download failed: ${dl.error}` };
+    return { input: join6(tmp, dl.file) };
+  };
+  const extract = async (tmp) => {
+    const got = await download(tmp);
+    if ("error" in got) return { ok: false, reason: got.error };
+    const { input } = got;
     const ffmpeg = (args) => deps.run("ffmpeg", ["-nostdin", "-hide_banner", ...args], { timeoutMs: FRAMES_TIMEOUT_MS, signal: opts.signal });
     const sceneDir = join6(tmp, "scene");
     mkdirSync3(sceneDir);
     const sceneArgs = (sync) => [
+      ...local2 !== void 0 ? ["-skip_frame", "nokey"] : [],
       "-i",
       input,
       "-vf",
@@ -2465,7 +2488,7 @@ async function extractFrames(runDir, opts = {}) {
     let scenes = await ffmpeg(sceneArgs(["-fps_mode", "vfr"]));
     if (!scenes.ok && /Unrecognized option 'fps_mode'/.test(scenes.stderr) && !opts.signal?.aborted) scenes = await ffmpeg(sceneArgs(["-vsync", "vfr"]));
     if (opts.signal?.aborted) return { ok: false, reason: "cancelled" };
-    const lastLine = (stderr) => stderr.trim().split("\n").pop();
+    const lastLine2 = (stderr) => stderr.trim().split("\n").pop();
     const times = parseShowinfo(scenes.stderr);
     const sceneFiles = readdirSync4(sceneDir).sort();
     const candidates2 = sceneFiles.slice(0, times.length).map((f, i) => ({ path: join6(sceneDir, f), time: times[i], kind: "scene" }));
@@ -2481,7 +2504,7 @@ async function extractFrames(runDir, opts = {}) {
       for (let i = 0; i < n; i++) await single(duration * (i + 0.5) / n, "interval");
     }
     if (opts.signal?.aborted) return { ok: false, reason: "cancelled" };
-    if (!candidates2.length) return { ok: false, reason: `ffmpeg took no frame from the video${scenes.ok ? "" : ` (${lastLine(scenes.stderr)})`}` };
+    if (!candidates2.length) return { ok: false, reason: `ffmpeg took no frame from the video${scenes.ok ? "" : ` (${lastLine2(scenes.stderr)})`}` };
     candidates2.sort((a, b) => a.time - b.time);
     const candDir = join6(tmp, "cand");
     mkdirSync3(candDir);
@@ -2505,7 +2528,7 @@ async function extractFrames(runDir, opts = {}) {
     });
     const frames = alignFrames(placed, segments, meta.chapters ?? []);
     const dropped = candidates2.length - kept.length;
-    const sceneNote = scenes.ok ? "" : `; scene detection failed (${lastLine(scenes.stderr)})`;
+    const sceneNote = scenes.ok ? "" : `; scene detection failed (${lastLine2(scenes.stderr)})`;
     const note = `${plural(frames.length, "frame")} (effort ${effort}: at most ${FRAME_EFFORT[effort]}) from ${plural(candidates2.length, "candidate")} \u2014 scene changes above ${SCENE_THRESHOLD}, one per chapter start, ${plural(dropped, "near-duplicate")} dropped${sceneNote}`;
     const framesDir = join6(runDir, "frames");
     const incoming = `${framesDir}.${process.pid}.${randomUUID()}.new`;
@@ -2554,6 +2577,184 @@ var init_frames = __esm({
     JPEG_FILTER = "scale='min(1280,iw)':-2:out_range=full,format=yuvj420p";
     plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
     fileStamp = (t) => formatStamp(t).replace(/:/g, "-");
+  }
+});
+function isLocalVideo(target) {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target)) return false;
+  try {
+    return statSync2(target).isFile();
+  } catch {
+    return false;
+  }
+}
+function localIdentity(path) {
+  const stem = basename(path, extname(path));
+  const m = /^(.*?)\s*\[([A-Za-z0-9_-]{11})\]$/.exec(stem);
+  if (m) return { key: m[2], title: m[1].trim() || m[2], youtubeId: m[2] };
+  const slug = stem.normalize("NFKD").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 80) || "video";
+  const hash = createHash("sha256").update(resolve3(path)).digest("hex").slice(0, 8);
+  return { key: `local-${slug}-${hash}`, title: stem };
+}
+async function ffprobe(path, run2, signal) {
+  const r = await run2("ffprobe", ["-v", "error", "-print_format", "json", "-show_format", "-show_chapters", "--", path], { timeoutMs: 6e4, signal });
+  if (r.missing) return { error: "a local file needs ffmpeg (ffprobe)" };
+  if (!r.ok) return { error: `ffprobe cannot read ${path}: ${lastLine(r.stderr)}` };
+  try {
+    const j = JSON.parse(r.stdout);
+    const duration = Number(j.format?.duration);
+    const chapters = (j.chapters ?? []).map((c, i) => ({
+      start: Number(c.start_time) || 0,
+      end: Number(c.end_time) || 0,
+      title: c.tags?.title?.trim() || `Chapter ${i + 1}`
+    }));
+    const tags = j.format?.tags ?? {};
+    return { duration: Number.isFinite(duration) ? duration : void 0, chapters, title: tags.title ?? tags.TITLE };
+  } catch {
+    return { error: "ffprobe returned unreadable metadata" };
+  }
+}
+function sidecarSubtitle(path, lang) {
+  const stem = basename(path, extname(path));
+  let names;
+  try {
+    names = readdirSync5(dirname2(path));
+  } catch {
+    return void 0;
+  }
+  const subs = names.filter((n) => n.startsWith(`${stem}.`) && /\.(?:vtt|srt)$/i.test(n)).sort((a, b) => Number(a.toLowerCase().endsWith(".srt")) - Number(b.toLowerCase().endsWith(".srt")) || (a < b ? -1 : a > b ? 1 : 0)).map((n) => ({ file: join7(dirname2(path), n), track: n.slice(stem.length + 1, -4) || void 0 }));
+  if (!lang) return subs[0];
+  return subs.find((s) => s.track !== void 0 && base2(s.track) === base2(lang));
+}
+async function whisperFile(path, duration, lang, run2, signal) {
+  const budget = envInt("WHISPER_TIMEOUT_MS", Math.max(DEFAULT_TIMEOUT_MS2, (duration ?? 0) * 1e3), 1e3);
+  const deadline = Date.now() + budget;
+  const left = () => Math.max(1e3, deadline - Date.now());
+  const timedOut = { failed: `whisper: timed out after ${Math.round(budget / 6e4)} min (${envName("WHISPER_TIMEOUT_MS")})` };
+  return withTempDir("local", async (dir) => {
+    const wav = join7(dir, "speech.wav");
+    const ff = await run2("ffmpeg", ["-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", path, "-vn", "-ar", "16000", "-ac", "1", wav], {
+      timeoutMs: left(),
+      signal
+    });
+    if (ff.missing) return { failed: "whisper needs ffmpeg" };
+    if (signal?.aborted) return { failed: "whisper: cancelled" };
+    if (ff.status === 124) return timedOut;
+    if (!ff.ok || !existsSync5(wav)) return { failed: `whisper: ffmpeg could not extract the audio (${lastLine(ff.stderr)})` };
+    const args = [
+      "--with",
+      PYAV_PIN,
+      "whisper-ctranslate2",
+      wav,
+      "--model",
+      whisperModel(),
+      "--output_format",
+      "json",
+      "--output_dir",
+      dir,
+      "--batched",
+      "True"
+    ];
+    const language = whisperLanguage(lang);
+    if (language) args.push("--language", language);
+    const w = await run2("uvx", args, { timeoutMs: left(), cwd: dir, signal });
+    if (w.missing) return { failed: "whisper needs uvx (https://docs.astral.sh/uv/)" };
+    if (signal?.aborted) return { failed: "whisper: cancelled" };
+    if (w.status === 124) return timedOut;
+    const out = join7(dir, "speech.json");
+    if (!w.ok || !existsSync5(out)) return { failed: `whisper: ${lastLine(w.stderr) || "failed"}` };
+    return { segments: whisperSegments(readFileSync7(out, "utf8")) };
+  });
+}
+async function fetchLocalRun(file, root, opts = {}) {
+  const path = resolve3(file);
+  const { key, title, youtubeId } = localIdentity(path);
+  if (!isLocalVideo(path)) return { ok: false, id: key, reason: `no video file at ${path}` };
+  const { run: run2 } = videoDeps(opts.deps);
+  const dir = join7(root, key);
+  const transcriptPath = join7(dir, "TRANSCRIPT.md");
+  if (!opts.refresh) {
+    const kept = readVideoRun(dir);
+    if (kept && existsSync5(transcriptPath) && servesLang(kept.meta, opts.lang))
+      return { ok: true, id: key, dir, transcript: transcriptPath, reused: true, meta: kept.meta, segments: kept.segments.length };
+  }
+  const probed3 = await ffprobe(path, run2, opts.signal);
+  if ("error" in probed3) return { ok: false, id: key, reason: probed3.error };
+  const meta = {
+    id: youtubeId ?? key,
+    site: youtubeId ? "youtube" : "local",
+    key,
+    title: probed3.title ?? title,
+    duration: probed3.duration,
+    ...opts.lang ? { language: opts.lang } : {},
+    chapters: probed3.chapters,
+    subtitles: [],
+    autoCaptions: [],
+    webpageUrl: youtubeId ? `https://www.youtube.com/watch?v=${youtubeId}` : pathToFileURL(path).href
+  };
+  const starts = meta.chapters.map((c) => c.start);
+  let segments;
+  let via;
+  let track2;
+  const sub = sidecarSubtitle(path, opts.lang);
+  if (sub) {
+    segments = mergeSegments(parseVtt(readFileSync7(sub.file, "utf8")), starts);
+    via = "manual-subs";
+    track2 = sub.track;
+  } else {
+    const w = await whisperFile(path, meta.duration, opts.lang, run2, opts.signal);
+    if ("failed" in w) return { ok: false, id: key, reason: w.failed };
+    segments = mergeSegments(w.segments, starts);
+    via = "whisper";
+  }
+  const verdict = assessTranscript(segments, meta.duration);
+  if (!verdict.ok) return { ok: false, id: key, reason: verdict.reason };
+  const t = { text: segments.map((s) => s.text).join("\n"), segments, chapters: meta.chapters, meta, via, ...track2 ? { track: track2 } : {} };
+  const runMeta = {
+    ...meta,
+    via,
+    ...track2 ? { track: track2 } : {},
+    ...opts.lang ? { lang: opts.lang } : {},
+    file: path,
+    fetchedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  const markdown = transcriptMarkdown(t);
+  const done = { ok: true, id: key, dir, transcript: transcriptPath, reused: false, meta: runMeta, segments: segments.length };
+  if (isNoWrite()) return { ...done, markdown };
+  try {
+    ensureDir(dir);
+    writeArtifact(join7(dir, "segments.json"), `${JSON.stringify(segments, null, 1)}
+`);
+    writeArtifact(transcriptPath, markdown);
+    writeArtifact(join7(dir, "meta.json"), `${JSON.stringify(runMeta, null, 2)}
+`);
+  } catch (e) {
+    return { ok: false, id: key, reason: `cannot write the run in ${dir}: ${e.message}` };
+  }
+  return done;
+}
+function localFileOf(runDir) {
+  const file = readVideoRun(runDir)?.meta.file;
+  return typeof file === "string" && isLocalVideo(file) ? file : void 0;
+}
+function extractLocalFrames(runDir, file, opts = {}) {
+  return extractFrames(runDir, { ...opts, file });
+}
+var lastLine;
+var base2;
+var init_local = __esm({
+  "src/video/local.ts"() {
+    "use strict";
+    init_brand();
+    init_no_write();
+    init_frames();
+    init_ladder3();
+    init_markdown();
+    init_run();
+    init_vtt();
+    init_whisper();
+    init_ytdlp();
+    lastLine = (stderr) => stderr.trim().split("\n").pop() ?? "";
+    base2 = (tag) => tag.toLowerCase().split(/[-_]/)[0];
   }
 });
 async function mapLimit(items, limit, fn) {
@@ -2664,21 +2865,21 @@ async function fetchVideoCorpus(url, root, opts = {}) {
   const videos = await mapLimit(listed.videos, CORPUS_CONCURRENCY, async (v, i) => {
     const r = await fetchVideoRun(v.url, root, { ...opts });
     opts.onVideo?.(++done, listed.videos.length, r.ok ? r.meta.title : v.title);
-    const base2 = {
+    const base3 = {
       label: `V${i + 1}`,
       id: r.ok ? r.id : v.key ?? v.id,
       title: r.ok ? r.meta.title : v.title,
       ...v.duration !== void 0 ? { duration: v.duration } : {}
     };
-    return r.ok ? { ...base2, ...r.meta.duration !== void 0 ? { duration: r.meta.duration } : {}, via: r.meta.via, dir: r.dir, reused: r.reused } : { ...base2, reason: r.reason };
+    return r.ok ? { ...base3, ...r.meta.duration !== void 0 ? { duration: r.meta.duration } : {}, via: r.meta.via, dir: r.dir, reused: r.reused } : { ...base3, reason: r.reason };
   });
   const corpus = { source: url, ...listed.title ? { title: listed.title } : {}, createdAt: (/* @__PURE__ */ new Date()).toISOString(), videos };
   let path;
   try {
     ensureDir(root);
-    writeArtifact(join7(root, "corpus.json"), `${JSON.stringify(corpus, null, 2)}
+    writeArtifact(join8(root, "corpus.json"), `${JSON.stringify(corpus, null, 2)}
 `);
-    path = writeArtifact(join7(root, "CORPUS.md"), corpusMarkdown(corpus, root));
+    path = writeArtifact(join8(root, "CORPUS.md"), corpusMarkdown(corpus, root));
   } catch (e) {
     return { ok: false, reason: `cannot write the corpus in ${root}: ${e.message}` };
   }
@@ -2713,6 +2914,7 @@ var init_video = __esm({
     init_markdown();
     init_run();
     init_frames();
+    init_local();
     init_list();
   }
 });
@@ -2809,7 +3011,7 @@ function jsonLine(value) {
 }
 function isInvokedDirectly(argv1 = process.argv[1], cli = brand().cli) {
   if (!argv1) return false;
-  return basename(argv1).replace(/\.(mjs|cjs|js)$/, "") === cli;
+  return basename2(argv1).replace(/\.(mjs|cjs|js)$/, "") === cli;
 }
 var EXIT_OK;
 var EXIT_FAILURE;
@@ -2851,7 +3053,7 @@ function unmask(payload, key) {
 }
 async function connectWebSocket(url, opts = {}) {
   const { request } = await import("http");
-  return new Promise((resolve9, reject) => {
+  return new Promise((resolve10, reject) => {
     let u;
     try {
       u = new URL(url);
@@ -2860,7 +3062,7 @@ async function connectWebSocket(url, opts = {}) {
     }
     if (u.protocol !== "ws:") return reject(new Error(`only ws:// URLs are supported, got ${u.protocol}//`));
     const key = randomBytes(16).toString("base64");
-    const expected = createHash("sha1").update(key + GUID).digest("base64");
+    const expected = createHash2("sha1").update(key + GUID).digest("base64");
     let settled = false;
     const settle = (fn) => {
       if (settled) return;
@@ -2886,7 +3088,7 @@ async function connectWebSocket(url, opts = {}) {
         socket.destroy();
         return settle(() => reject(new Error("WebSocket handshake failed: bad Accept")));
       }
-      settle(() => resolve9(new WsClient(socket, opts, head)));
+      settle(() => resolve10(new WsClient(socket, opts, head)));
     });
     req.on("response", (res) => {
       res.resume();
@@ -3026,14 +3228,14 @@ var init_ws = __esm({
           this.closing = true;
           this.writeClose(code, reason);
         }
-        await new Promise((resolve9) => {
+        await new Promise((resolve10) => {
           const timer = setTimeout(() => {
             this.socket.destroy();
             this.finish(code, reason);
           }, this.closeTimeoutMs);
           this.once("close", () => {
             clearTimeout(timer);
-            resolve9();
+            resolve10();
           });
         });
       }
@@ -3186,12 +3388,12 @@ ${method}`;
         if (this.isClosed) return Promise.reject(new Error(`CDP connection closed (${method})`));
         const id = ++this.nextId;
         const timeoutMs = opts.timeoutMs ?? DEFAULT_CALL_TIMEOUT_MS;
-        return new Promise((resolve9, reject) => {
+        return new Promise((resolve10, reject) => {
           const timer = setTimeout(() => {
             this.pending.delete(id);
             reject(new Error(`CDP command timed out: ${method} (${timeoutMs} ms)`));
           }, timeoutMs);
-          this.pending.set(id, { method, resolve: resolve9, reject, timer });
+          this.pending.set(id, { method, resolve: resolve10, reject, timer });
           try {
             this.ws.send(JSON.stringify({ id, method, params, sessionId: opts.sessionId }));
           } catch (e) {
@@ -3217,7 +3419,7 @@ ${method}`;
       /** Resolve with the params of the next matching event; reject on timeout or when the socket closes. */
       once(method, opts = {}) {
         const timeoutMs = opts.timeoutMs ?? DEFAULT_CALL_TIMEOUT_MS;
-        return new Promise((resolve9, reject) => {
+        return new Promise((resolve10, reject) => {
           const cleanup = () => {
             clearTimeout(timer);
             this.off(method, handler, opts.sessionId);
@@ -3226,7 +3428,7 @@ ${method}`;
           const handler = (params) => {
             if (opts.predicate && !opts.predicate(params)) return;
             cleanup();
-            resolve9(params);
+            resolve10(params);
           };
           const onClose = () => {
             cleanup();
@@ -3633,7 +3835,7 @@ var init_ask = __esm({
 });
 function isLaunchable(path) {
   try {
-    if (!statSync2(path).isFile()) return false;
+    if (!statSync3(path).isFile()) return false;
     if (process.platform !== "win32") accessSync(path, constants.X_OK);
     return true;
   } catch {
@@ -3780,11 +3982,11 @@ function dialHost(host) {
 }
 async function http(method, port, host, path, timeoutMs = REQUEST_TIMEOUT_MS) {
   const { request } = await import("http");
-  return new Promise((resolve9, reject) => {
+  return new Promise((resolve10, reject) => {
     const req = request({ host: dialHost(host), port, path, method, timeout: timeoutMs }, (res) => {
       const chunks = [];
       res.on("data", (c) => chunks.push(c));
-      res.on("end", () => resolve9({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString("utf8") }));
+      res.on("end", () => resolve10({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString("utf8") }));
       res.on("error", reject);
     });
     req.on("timeout", () => req.destroy(new Error(`DevTools request ${method} ${path} timed out after ${timeoutMs} ms`)));
@@ -3841,7 +4043,7 @@ var init_discovery = __esm({
   }
 });
 function browserHome() {
-  return env("BROWSER_DIR") ?? brand().browserDir ?? join8(homedir2(), `.${brand().name}`, "browser");
+  return env("BROWSER_DIR") ?? brand().browserDir ?? join9(homedir2(), `.${brand().name}`, "browser");
 }
 function checkName(name) {
   if (!PROFILE_NAME.test(name) || name === "." || name === "..") {
@@ -3850,14 +4052,14 @@ function checkName(name) {
 }
 function profileDir(name = "default") {
   checkName(name);
-  return join8(browserHome(), "profiles", name);
+  return join9(browserHome(), "profiles", name);
 }
 function profileKindFile(name = "default") {
-  return join8(profileDir(name), `.${brand().name}-kind`);
+  return join9(profileDir(name), `.${brand().name}-kind`);
 }
 function readProfileKind(name = "default") {
   try {
-    const kind = readFileSync7(profileKindFile(name), "utf8").trim();
+    const kind = readFileSync8(profileKindFile(name), "utf8").trim();
     return isBrowserKind(kind) ? kind : void 0;
   } catch {
     return void 0;
@@ -3900,18 +4102,18 @@ function checkTargetId(id) {
 }
 function readJson2(path) {
   try {
-    return JSON.parse(readFileSync8(path, "utf8"));
+    return JSON.parse(readFileSync9(path, "utf8"));
   } catch {
     return null;
   }
 }
 function writeJson(dir, name, value) {
   ensurePrivateDir(dir);
-  writeFileAtomic(join9(dir, name), `${JSON.stringify(value)}
+  writeFileAtomic(join10(dir, name), `${JSON.stringify(value)}
 `, FILE_MODE);
 }
 function readSession(o) {
-  const v = readJson2(join9(homeOf(o), "session.json"));
+  const v = readJson2(join10(homeOf(o), "session.json"));
   if (!isObj(v) || v.version !== 1 || typeof v.port !== "number" || typeof v.targetId !== "string") return null;
   return v;
 }
@@ -3921,16 +4123,16 @@ function writeSession(s, o) {
 }
 function clearSession(o) {
   if (isNoWrite()) return;
-  rmSync5(join9(homeOf(o), "session.json"), { force: true });
+  rmSync5(join10(homeOf(o), "session.json"), { force: true });
 }
 function clearRefs(targetId, o) {
   const id = targetId === void 0 ? void 0 : checkTargetId(targetId);
   if (isNoWrite()) return;
-  const dir = join9(homeOf(o), "refs");
-  rmSync5(id === void 0 ? dir : join9(dir, `${id}.json`), { recursive: true, force: true });
+  const dir = join10(homeOf(o), "refs");
+  rmSync5(id === void 0 ? dir : join10(dir, `${id}.json`), { recursive: true, force: true });
 }
 function clearNetwork(targetId, o) {
-  const path = targetId === void 0 ? join9(homeOf(o), "network") : networkFile(targetId, o);
+  const path = targetId === void 0 ? join10(homeOf(o), "network") : networkFile(targetId, o);
   if (isNoWrite()) return;
   rmSync5(path, { recursive: true, force: true });
 }
@@ -3944,7 +4146,7 @@ function pidAlive(pid) {
 }
 function readOrNull(path) {
   try {
-    return readFileSync8(path, "utf8");
+    return readFileSync9(path, "utf8");
   } catch {
     return null;
   }
@@ -3965,7 +4167,7 @@ function staleReason(path, raw, staleMs, now) {
   }
   if (Number.isNaN(at)) {
     try {
-      at = statSync4(path).mtimeMs;
+      at = statSync5(path).mtimeMs;
     } catch {
       return "gone";
     }
@@ -3995,7 +4197,7 @@ function moveAsideStale(path, judged, token) {
 }
 function holds(path, token) {
   try {
-    const held = JSON.parse(readFileSync8(path, "utf8"));
+    const held = JSON.parse(readFileSync9(path, "utf8"));
     return held.pid === process.pid && held.token === token;
   } catch {
     return false;
@@ -4007,7 +4209,7 @@ async function withBrowserLock(fn, opts = {}) {
   const { now, sleep: sleep2 } = opts.deps ?? realDeps;
   const dir = homeOf(opts);
   ensurePrivateDir(dir);
-  const path = join9(dir, "lock");
+  const path = join10(dir, "lock");
   const token = randomUUID2();
   const stamp = () => JSON.stringify({ pid: process.pid, at: now(), token });
   const deadline = now() + waitMs;
@@ -4065,7 +4267,7 @@ var init_state = __esm({
     FILE_MODE = 384;
     homeOf = (o) => o?.home ?? browserHome();
     isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-    networkFile = (targetId, o) => join9(homeOf(o), "network", `${checkTargetId(targetId)}.jsonl`);
+    networkFile = (targetId, o) => join10(homeOf(o), "network", `${checkTargetId(targetId)}.jsonl`);
     realDeps = {
       now: () => Date.now(),
       sleep: (ms) => new Promise((r) => setTimeout(r, ms))
@@ -4109,11 +4311,11 @@ function extensionDirs(raw) {
     if (!isAbsolute2(dir)) throw new UsageError(`${name} takes absolute paths, not ${JSON.stringify(dir)}`);
     let isDir = false;
     try {
-      isDir = statSync5(dir).isDirectory();
+      isDir = statSync6(dir).isDirectory();
     } catch {
     }
     if (!isDir) throw new UsageError(`${name}: no such directory: ${dir}`);
-    if (!existsSync7(join10(dir, "manifest.json"))) {
+    if (!existsSync8(join11(dir, "manifest.json"))) {
       throw new UsageError(`${name}: ${dir} has no manifest.json \u2014 name the unpacked extension's own folder, the one that holds manifest.json`);
     }
     return dir;
@@ -4190,9 +4392,9 @@ async function launch(deps, binary, profile, headless, kind, quiet) {
   const bin = found.path;
   const dir = profileDir(profile);
   ensurePrivateDir(browserHome());
-  ensurePrivateDir(join11(browserHome(), "profiles"));
+  ensurePrivateDir(join12(browserHome(), "profiles"));
   ensurePrivateDir(dir);
-  const portFile = join11(dir, "DevToolsActivePort");
+  const portFile = join12(dir, "DevToolsActivePort");
   const running = await readActivePort(deps, portFile);
   if (running && await isSameBrowser(deps, running.port, "127.0.0.1", running.path)) {
     return { host: "127.0.0.1", port: running.port, launchedByUs: true, profile, headless };
@@ -4719,14 +4921,14 @@ var init_session = __esm({
           },
           /** Whether such an event has come, whatever was waited for. */
           saw: (match) => seen.some(match),
-          until: (match, timeoutMs, what, cancelledWhat) => new Promise((resolve9, reject) => {
+          until: (match, timeoutMs, what, cancelledWhat) => new Promise((resolve10, reject) => {
             const timer = setTimeout(() => {
               wake = void 0;
               reject(new NavigationTimeoutError(`${what} within ${timeoutMs} ms`));
             }, timeoutMs);
             wake = () => {
               const hit = seen.find(match);
-              if (hit) resolve9(hit);
+              if (hit) resolve10(hit);
               else if (cancelled) reject(new Error(`${cancelledWhat} was cancelled: the page asked to confirm leaving it (beforeunload), and that was declined`));
               else if (closed) reject(new Error("the browser connection closed while waiting for the page to load"));
               else return;
@@ -5606,7 +5808,7 @@ var init_tables = __esm({
     };
   }
 });
-function markdownAgainst(html, base2, fullPage) {
+function markdownAgainst(html, base3, fullPage) {
   const src = withoutNul(html);
   const hidden = fullPage ? HIDDEN_ELEMENTS : [...HIDDEN_ELEMENTS, ...CHROME_ELEMENTS];
   let s = dropElements(src, hidden, RAW_TEXT_ELEMENTS);
@@ -5715,7 +5917,7 @@ function markdownAgainst(html, base2, fullPage) {
         w.hardBreak();
         continue;
       case "img":
-        w.image(htmlAttributes(t), base2);
+        w.image(htmlAttributes(t), base3);
         continue;
     }
     const kind = INLINE_KIND[name];
@@ -5728,7 +5930,7 @@ function markdownAgainst(html, base2, fullPage) {
       if (kind === "a") {
         w.close("a");
         const href2 = htmlAttributes(t).get("href");
-        w.open("a", linkTarget(href2, base2), href2?.trimStart().startsWith("#"));
+        w.open("a", linkTarget(href2, base3), href2?.trimStart().startsWith("#"));
       } else w.open(kind);
       continue;
     }
@@ -5796,14 +5998,14 @@ function longestRun(s, ch) {
   }
   return best;
 }
-function linkTarget(raw, base2) {
+function linkTarget(raw, base3) {
   const href2 = raw === void 0 ? "" : afterControls(decodeEntities(raw).replace(/[\t\n\r]/g, "")).trim();
   if (!href2 || UNFOLLOWABLE.test(href2)) return void 0;
   try {
-    const url = new URL(href2, base2);
+    const url = new URL(href2, base3);
     return UNFOLLOWABLE.test(url.protocol) ? void 0 : url.href;
   } catch {
-    return base2 === void 0 ? href2 : void 0;
+    return base3 === void 0 ? href2 : void 0;
   }
 }
 function afterControls(s) {
@@ -5826,8 +6028,8 @@ function documentBaseUrl(html, pageUrl) {
     const href2 = htmlAttributes(m[0]).get("href");
     if (href2 === void 0) continue;
     try {
-      const base2 = new URL(decodeEntities(href2).trim(), pageUrl);
-      return base2.protocol === "data:" || base2.protocol === "javascript:" ? pageUrl : base2.href;
+      const base3 = new URL(decodeEntities(href2).trim(), pageUrl);
+      return base3.protocol === "data:" || base3.protocol === "javascript:" ? pageUrl : base3.href;
     } catch {
       return pageUrl;
     }
@@ -5942,9 +6144,9 @@ var init_markdown2 = __esm({
         if (i < 0) return;
         while (this.frames.length > i) this.wrap(this.frames.pop());
       }
-      image(attrs, base2) {
+      image(attrs, base3) {
         const candidates2 = [attrs.get("src"), attrs.get("data-src"), attrs.get("data-original"), attrs.get("srcset")?.trim().split(/\s+/)[0]];
-        const src = candidates2.map((c) => linkTarget(c, base2)).find((u) => u !== void 0);
+        const src = candidates2.map((c) => linkTarget(c, base3)).find((u) => u !== void 0);
         const pixel = ["width", "height"].some((d) => /^[01]$/.test(attrs.get(d)?.trim() ?? ""));
         if (!src || pixel || this.inCode()) {
           this.space();
@@ -6459,10 +6661,10 @@ ${slot}
 function pageTitleIn(clean3) {
   return firstElementText(clean3, "title") ?? metaContent(clean3, ["og:title", "twitter:title"]) ?? firstElementText(clean3, "h1");
 }
-function absoluteCanonical(href2, base2) {
+function absoluteCanonical(href2, base3) {
   if (!href2) return void 0;
   try {
-    const u = new URL(href2, base2);
+    const u = new URL(href2, base3);
     return u.protocol === "http:" || u.protocol === "https:" ? u.href : void 0;
   } catch {
     return void 0;
@@ -7595,7 +7797,7 @@ function pump() {
 async function acquire(limit, signal, cancelled) {
   if (queue.length === 0 && active < limit) active++;
   else {
-    await new Promise((resolve9, reject) => {
+    await new Promise((resolve10, reject) => {
       const onAbort = () => {
         queue.splice(queue.indexOf(waiter), 1);
         reject(cancelled());
@@ -7604,7 +7806,7 @@ async function acquire(limit, signal, cancelled) {
         limit,
         go: () => {
           signal?.removeEventListener("abort", onAbort);
-          resolve9();
+          resolve10();
         }
       };
       signal?.addEventListener("abort", onAbort, { once: true });
@@ -7891,7 +8093,7 @@ var init_read = __esm({
     ASK_GRACE_MS = 15e3;
   }
 });
-var ENGINE_VERSION = "1.38.0";
+var ENGINE_VERSION = "1.39.0";
 init_brand();
 init_pdf();
 init_doc();
@@ -8388,14 +8590,10 @@ configure({
 // src/check.ts
 var CLAIM_MIN_WORDS = 6;
 var SLACK_S = 5;
-var STAMP = /^V(\d+) ((?:\d+:)?\d{1,2}:\d{2})$/;
+var STAMP2 = /^V(\d+) ((?:\d+:)?\d{1,2}:\d{2})$/;
 var META = /^(?:V(\d+) )?M$/;
-var BARE_STAMP = /^(?:\d+:)?\d{1,2}:\d{2}$/;
 function isVideoCitation(token) {
-  return STAMP.test(token) || META.test(token);
-}
-function stampSeconds(stamp) {
-  return stamp.split(":").reduce((acc, p) => acc * 60 + Number(p), 0);
+  return STAMP2.test(token) || META.test(token);
 }
 function normalizeCitations(answer) {
   return answer.replace(/\[([^\]\n]+)\](\([^)\s]*\))?/g, (whole, inner, link) => {
@@ -8403,11 +8601,11 @@ function normalizeCitations(answer) {
     let video;
     const out = [];
     for (const p of parts) {
-      const m = STAMP.exec(p) ?? META.exec(p);
+      const m = STAMP2.exec(p) ?? META.exec(p);
       if (m) {
         video = m[1] !== void 0 ? `V${m[1]}` : video;
         out.push(p);
-      } else if (video && BARE_STAMP.test(p)) out.push(`${video} ${p}`);
+      } else if (video && STAMP2.test(`${video} ${p}`)) out.push(`${video} ${p}`);
       else return whole;
     }
     return link !== void 0 || out.join("; ") !== inner ? `[${out.join("; ")}]` : whole;
@@ -8524,7 +8722,7 @@ function checkAnswer(dir, rawAnswer, opts = {}) {
   return { claims, citations: cited.size, videos: videos.size, problems };
 }
 function judge(tok, videos, line) {
-  const stamp = STAMP.exec(tok);
+  const stamp = STAMP2.exec(tok);
   const metaVideo = META.exec(tok)?.[1];
   const label = stamp ? `V${stamp[1]}` : metaVideo ? `V${metaVideo}` : "V1";
   if (!stamp && !metaVideo && videos.size > 1) return [];
@@ -8533,6 +8731,7 @@ function judge(tok, videos, line) {
   if (v.unread) return [{ line, kind: "unread-video", message: `[${tok}] \u2014 ${label} was never read (${v.unread}), so it grounds nothing` }];
   if (!stamp) return [];
   const t = stampSeconds(stamp[2]);
+  if (t === void 0) return [{ line, kind: "bad-stamp", message: `[${tok}] \u2014 ${stamp[2]} is not a time \u2014 seconds, and minutes past an hour, run to 59` }];
   const duration = v.meta?.duration;
   if (duration !== void 0 && t > duration + 1) return [{ line, kind: "past-end", message: `[${tok}] \u2014 ${label} is only ${formatStamp(duration)} long` }];
   const said = (v.segments ?? []).some((s) => t >= Math.floor(s.start) - SLACK_S && t <= s.end + SLACK_S);
@@ -8542,15 +8741,9 @@ function judge(tok, videos, line) {
 }
 
 // src/html.ts
-import { existsSync as existsSync8, readFileSync as readFileSync9 } from "fs";
-import { dirname as dirname2, isAbsolute, join as join12, relative, sep as sep2 } from "path";
-import { pathToFileURL } from "url";
-
-// src/stamps.ts
-function stampSeconds2(stamp) {
-  if (!/^\d{1,2}(?::\d{2}){1,2}$/.test(stamp)) return void 0;
-  return stamp.split(":").reduce((n, p) => n * 60 + Number(p), 0);
-}
+import { existsSync as existsSync9, readFileSync as readFileSync10 } from "fs";
+import { dirname as dirname3, isAbsolute, join as join13, relative, sep as sep2 } from "path";
+import { pathToFileURL as pathToFileURL2 } from "url";
 
 // src/overview.ts
 var esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -8564,7 +8757,7 @@ function citedSeconds(md) {
       const v = /^\s*(V\d+)/.exec(part)?.[1];
       if (v) video = v;
       if (!p) continue;
-      const t = stampSeconds2(p[2]);
+      const t = stampSeconds(p[2]);
       if (t !== void 0 && (!video || video === "V1")) out.push(t);
     }
   }
@@ -9006,7 +9199,7 @@ function inline(raw) {
       if (!m) return esc3(part.trim());
       video = m[1] ?? video;
       if (m[2] === "M") return "";
-      const t = stampSeconds2(m[2]);
+      const t = stampSeconds(m[2]);
       if (t === void 0 || video && video !== "V1") return `${video ? `${video} ` : ""}${m[2]}`;
       return seek(t, m[2]);
     });
@@ -9101,7 +9294,7 @@ function summaryToHtml(md, L) {
 }
 function readFrames(runDir) {
   try {
-    const raw = JSON.parse(readFileSync9(join12(runDir, "frames.json"), "utf8"));
+    const raw = JSON.parse(readFileSync10(join13(runDir, "frames.json"), "utf8"));
     return Array.isArray(raw) ? raw.filter((f) => typeof f.file === "string" && Number.isFinite(f.time)) : [];
   } catch {
     return [];
@@ -9110,10 +9303,10 @@ function readFrames(runDir) {
 function href(target, pageDir) {
   const rel = relative(pageDir, target);
   if (!rel.startsWith("..") && !isAbsolute(rel)) return rel.split(sep2).map(encodeURIComponent).join("/");
-  return pathToFileURL(target).href;
+  return pathToFileURL2(target).href;
 }
 function player(meta, pageDir, L) {
-  const file = typeof meta.file === "string" && existsSync8(meta.file) ? meta.file : void 0;
+  const file = meta.file && existsSync9(meta.file) ? meta.file : void 0;
   const youtubeId = /[?&]v=([A-Za-z0-9_-]{11})/.exec(meta.webpageUrl)?.[1];
   return playerHtml({ file: file && href(file, pageDir), youtubeId, pageUrl: meta.webpageUrl }, L);
 }
@@ -9122,7 +9315,7 @@ function runHtml(runDir, opts) {
   if (!run2) return { error: `no video run in ${runDir} \u2014 fetch the video first` };
   const meta = run2.meta;
   const segments = run2.segments;
-  const pageDir = dirname2(opts.to);
+  const pageDir = dirname3(opts.to);
   const frames = opts.frames ? readFrames(runDir) : [];
   const chapters = [...meta.chapters ?? []].sort((a, b) => a.start - b.start);
   const lang = (opts.lang ?? meta.lang ?? meta.language ?? "en").toLowerCase().split(/[-_]/)[0];
@@ -9148,7 +9341,7 @@ function runHtml(runDir, opts) {
     while (f < frames.length && frames[f].time < s.end + 0.5) {
       const fr = frames[f++];
       shots.push(
-        `<figure>${seek(fr.time, fr.stamp)}<img loading="lazy" src="${esc3(href(join12(runDir, fr.file), pageDir))}" alt="${L.at} ${fr.stamp}"></figure>`
+        `<figure>${seek(fr.time, fr.stamp)}<img loading="lazy" src="${esc3(href(join13(runDir, fr.file), pageDir))}" alt="${L.at} ${fr.stamp}"></figure>`
       );
     }
     body.push(
@@ -9159,7 +9352,7 @@ function runHtml(runDir, opts) {
     summary?.toc.length ? `<h2>${L.summary}</h2><ol class="toc">${summary.toc.filter((t) => t.level <= 2).map((t) => `<li><a href="#${t.id}">${esc3(t.title)}</a></li>`).join("")}</ol>` : "",
     chapters.length ? `<h2>${L.chapters}</h2><ol class="toc">${chapters.map((ch, i) => `<li>${seek(ch.start, formatStamp(ch.start))} <a href="#c${i}">${esc3(ch.title)}</a></li>`).join("")}</ol>` : "",
     frames.length ? `<h2>${L.frames} (${frames.length})</h2><div class="thumbs">${frames.map(
-      (fr) => `<button type="button" class="stamp thumb" data-t="${Math.floor(fr.time)}" title="${fr.stamp}"><img loading="lazy" src="${esc3(href(join12(runDir, fr.file), pageDir))}" alt="${fr.stamp}"></button>`
+      (fr) => `<button type="button" class="stamp thumb" data-t="${Math.floor(fr.time)}" title="${fr.stamp}"><img loading="lazy" src="${esc3(href(join13(runDir, fr.file), pageDir))}" alt="${fr.stamp}"></button>`
     ).join("")}</div>` : ""
   ].join("");
   const html = `<!DOCTYPE html>
@@ -9303,9 +9496,9 @@ hr{border:0;border-top:1px solid var(--line);margin:1.5rem 0}
 `;
 
 // src/serve.ts
-import { createReadStream, readdirSync as readdirSync6, statSync as statSync6 } from "fs";
+import { createReadStream, readdirSync as readdirSync7, statSync as statSync7 } from "fs";
 import { createServer } from "http";
-import { extname, join as join13, relative as relative2, resolve as resolve4, sep as sep3 } from "path";
+import { extname as extname2, join as join14, relative as relative2, resolve as resolve5, sep as sep3 } from "path";
 var TYPES = {
   ".html": "text/html; charset=utf-8",
   ".md": "text/markdown; charset=utf-8",
@@ -9328,12 +9521,12 @@ function servedPath(root, urlPath) {
     return void 0;
   }
   if (path.includes("\0")) return void 0;
-  const target = resolve4(root, `.${path.startsWith("/") ? path : `/${path}`}`);
+  const target = resolve5(root, `.${path.startsWith("/") ? path : `/${path}`}`);
   const rel = relative2(root, target);
   return rel.startsWith("..") || rel.split(sep3).includes("..") ? void 0 : target;
 }
 function serve(dir, port = 0) {
-  const root = resolve4(dir);
+  const root = resolve5(dir);
   const server = createServer((req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, { Allow: "GET, HEAD" }).end();
@@ -9342,10 +9535,10 @@ function serve(dir, port = 0) {
     let path = servedPath(root, req.url ?? "/");
     let st;
     try {
-      if (path) st = statSync6(path);
+      if (path) st = statSync7(path);
       if (path && st?.isDirectory()) {
-        const index = join13(path, "index.html");
-        st = statSync6(index);
+        const index = join14(path, "index.html");
+        st = statSync7(index);
         path = index;
       }
     } catch {
@@ -9355,7 +9548,7 @@ function serve(dir, port = 0) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("not found");
       return;
     }
-    const type = TYPES[extname(path).toLowerCase()] ?? "application/octet-stream";
+    const type = TYPES[extname2(path).toLowerCase()] ?? "application/octet-stream";
     const size = st.size;
     const head = { "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-cache" };
     const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
@@ -9388,22 +9581,22 @@ function serve(dir, port = 0) {
   });
 }
 function pagesIn(dir) {
-  const root = resolve4(dir);
+  const root = resolve5(dir);
   const out = [];
   const scan = (d, depth) => {
     let names;
     try {
-      names = readdirSync6(d);
+      names = readdirSync7(d);
     } catch {
       return;
     }
     for (const n of names.sort()) {
       if (n.startsWith(".")) continue;
-      const p = join13(d, n);
+      const p = join14(d, n);
       if (n.endsWith(".html")) out.push(relative2(root, p).split(sep3).map(encodeURIComponent).join("/"));
       else if (depth < 1) {
         try {
-          if (statSync6(p).isDirectory()) scan(p, depth + 1);
+          if (statSync7(p).isDirectory()) scan(p, depth + 1);
         } catch {
         }
       }
@@ -9411,194 +9604,6 @@ function pagesIn(dir) {
   };
   scan(root, 0);
   return out;
-}
-
-// src/local.ts
-import { createHash as createHash2 } from "crypto";
-import { existsSync as existsSync9, mkdtempSync, readdirSync as readdirSync7, readFileSync as readFileSync10, rmSync, statSync as statSync7, symlinkSync } from "fs";
-import { tmpdir as tmpdir2 } from "os";
-import { basename as basename3, dirname as dirname3, extname as extname2, join as join14, resolve as resolve5 } from "path";
-import { pathToFileURL as pathToFileURL2 } from "url";
-function isLocalVideo(target) {
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target)) return false;
-  try {
-    return statSync7(target).isFile();
-  } catch {
-    return false;
-  }
-}
-function localIdentity(path) {
-  const stem = basename3(path, extname2(path));
-  const m = /^(.*?)\s*\[([A-Za-z0-9_-]{11})\]$/.exec(stem);
-  if (m) return { key: m[2], title: m[1].trim() || m[2], youtubeId: m[2] };
-  const slug = stem.normalize("NFKD").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 80) || "video";
-  const hash = createHash2("sha256").update(resolve5(path)).digest("hex").slice(0, 8);
-  return { key: `local-${slug}-${hash}`, title: stem };
-}
-async function ffprobe(path, run2) {
-  const r = await run2("ffprobe", ["-v", "error", "-print_format", "json", "-show_format", "-show_chapters", "--", path], { timeoutMs: 6e4 });
-  if (r.missing) return { error: "a local file needs ffmpeg (ffprobe)" };
-  if (!r.ok) return { error: `ffprobe cannot read ${path}: ${r.stderr.trim().split("\n").pop() ?? ""}` };
-  try {
-    const j = JSON.parse(r.stdout);
-    const duration = Number(j.format?.duration);
-    const chapters = (j.chapters ?? []).map((c, i) => ({ start: Number(c.start_time) || 0, end: Number(c.end_time) || 0, title: c.tags?.title?.trim() || `Chapter ${i + 1}` })).filter((c) => Number.isFinite(c.start));
-    const tags = j.format?.tags ?? {};
-    return { duration: Number.isFinite(duration) ? duration : void 0, chapters, title: tags.title ?? tags.TITLE };
-  } catch {
-    return { error: "ffprobe returned unreadable metadata" };
-  }
-}
-function sidecarVtt(path, lang) {
-  const stem = basename3(path, extname2(path));
-  let names;
-  try {
-    names = readdirSync7(dirname3(path));
-  } catch {
-    return void 0;
-  }
-  const subs = names.filter((n) => n.startsWith(`${stem}.`) && n.endsWith(".vtt"));
-  const want = lang?.toLowerCase().split(/[-_]/)[0];
-  const pick2 = want && subs.find(
-    (n) => n.slice(stem.length + 1, -4).toLowerCase().split(/[-_]/)[0] === want
-  ) || (want ? void 0 : subs[0]);
-  return pick2 ? join14(dirname3(path), pick2) : void 0;
-}
-function whisperSegments2(json2) {
-  try {
-    const parsed = JSON.parse(json2);
-    return (parsed.segments ?? []).map((s) => ({
-      start: Number(s.start),
-      end: Number(s.end),
-      text: String(s.text ?? "").replace(/\s+/g, " ").trim()
-    })).filter((s) => Number.isFinite(s.start) && Number.isFinite(s.end) && s.text);
-  } catch {
-    return [];
-  }
-}
-async function whisperLocal(path, duration, lang, run2) {
-  const fromEnv = Number(process.env[envName("WHISPER_TIMEOUT_MS")]);
-  const budget = Number.isFinite(fromEnv) && fromEnv >= 1e3 ? fromEnv : Math.max(30 * 6e4, (duration ?? 0) * 1e3);
-  const deadline = Date.now() + budget;
-  const left = () => Math.max(1e3, deadline - Date.now());
-  const dir = mkdtempSync(join14(tmpdir2(), "ultrawatch-local-"));
-  try {
-    const wav = join14(dir, "speech.wav");
-    const ff = await run2("ffmpeg", ["-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", path, "-vn", "-ar", "16000", "-ac", "1", wav], {
-      timeoutMs: left()
-    });
-    if (ff.missing) return { failed: "whisper needs ffmpeg" };
-    if (!ff.ok || !existsSync9(wav)) return { failed: `ffmpeg could not extract the audio: ${ff.stderr.trim().split("\n").pop() ?? ""}` };
-    const args = [
-      "--with",
-      "av<18",
-      "whisper-ctranslate2",
-      wav,
-      "--model",
-      whisperModel(),
-      "--output_format",
-      "json",
-      "--output_dir",
-      dir,
-      "--batched",
-      "True"
-    ];
-    const base2 = lang?.toLowerCase().split(/[-_]/)[0];
-    if (base2 && /^[a-z]{2,3}$/.test(base2)) args.push("--language", base2);
-    const w = await run2("uvx", args, { timeoutMs: left(), cwd: dir });
-    if (w.missing) return { failed: "whisper needs uvx (https://docs.astral.sh/uv/)" };
-    if (w.status === 124) return { failed: `whisper timed out after ${Math.round(budget / 6e4)} min (${envName("WHISPER_TIMEOUT_MS")})` };
-    const out = join14(dir, "speech.json");
-    if (!w.ok || !existsSync9(out)) return { failed: `whisper: ${w.stderr.trim().split("\n").pop() || "failed"}` };
-    return { segments: whisperSegments2(readFileSync10(out, "utf8")) };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-async function fetchLocalRun(file, root, opts = {}) {
-  const path = resolve5(file);
-  const run2 = opts.run ?? shAsync;
-  const { key, title, youtubeId } = localIdentity(path);
-  const dir = join14(root, key);
-  const transcriptPath = join14(dir, "TRANSCRIPT.md");
-  if (!opts.refresh) {
-    const kept = readVideoRun(dir);
-    if (kept && existsSync9(transcriptPath) && (!opts.lang || kept.meta.lang === opts.lang))
-      return { ok: true, id: key, dir, transcript: transcriptPath, reused: true, meta: kept.meta, segments: kept.segments.length };
-  }
-  const probed = await ffprobe(path, run2);
-  if ("error" in probed) return { ok: false, id: key, reason: probed.error };
-  const meta = {
-    id: youtubeId ?? key,
-    site: youtubeId ? "youtube" : "local",
-    key,
-    title: probed.title ?? title,
-    duration: probed.duration,
-    ...opts.lang ? { language: opts.lang } : {},
-    chapters: probed.chapters,
-    subtitles: [],
-    autoCaptions: [],
-    webpageUrl: youtubeId ? `https://www.youtube.com/watch?v=${youtubeId}` : pathToFileURL2(path).href
-  };
-  const starts = meta.chapters.map((c) => c.start);
-  let segments;
-  let via;
-  let track2;
-  const vtt = sidecarVtt(path, opts.lang);
-  if (vtt) {
-    segments = mergeSegments(parseVtt(readFileSync10(vtt, "utf8")), starts);
-    via = "manual-subs";
-    track2 = basename3(vtt).slice(basename3(path, extname2(path)).length + 1, -4);
-  } else {
-    const w = await whisperLocal(path, meta.duration, opts.lang, run2);
-    if ("failed" in w) return { ok: false, id: key, reason: w.failed ?? "whisper failed" };
-    segments = mergeSegments(w.segments, starts);
-    via = "whisper";
-  }
-  const verdict = assessTranscript(segments, meta.duration);
-  if (!verdict.ok) return { ok: false, id: key, reason: verdict.reason ?? "no transcript" };
-  const t = { text: segments.map((s) => s.text).join("\n"), segments, chapters: meta.chapters, meta, via, ...track2 ? { track: track2 } : {} };
-  const runMeta = {
-    ...meta,
-    via,
-    ...track2 ? { track: track2 } : {},
-    ...opts.lang ? { lang: opts.lang } : {},
-    file: path,
-    fetchedAt: (/* @__PURE__ */ new Date()).toISOString()
-  };
-  const markdown = transcriptMarkdown(t);
-  const done = { ok: true, id: key, dir, transcript: transcriptPath, reused: false, meta: runMeta, segments: segments.length };
-  if (isNoWrite()) return { ...done, markdown };
-  try {
-    ensureDir(dir);
-    writeArtifact(join14(dir, "segments.json"), `${JSON.stringify(segments, null, 1)}
-`);
-    writeArtifact(transcriptPath, markdown);
-    writeArtifact(join14(dir, "meta.json"), `${JSON.stringify(runMeta, null, 2)}
-`);
-  } catch (e) {
-    return { ok: false, id: key, reason: `cannot write the run in ${dir}: ${e.message}` };
-  }
-  return done;
-}
-function localFileOf(runDir) {
-  const file = readVideoRun(runDir)?.meta?.file;
-  return typeof file === "string" && isLocalVideo(file) ? file : void 0;
-}
-async function extractLocalFrames(runDir, file, opts = {}) {
-  const path = resolve5(file);
-  const base2 = opts.run ?? shAsync;
-  const run2 = async (cmd, args, o) => {
-    if (cmd === "ffmpeg" && args.some((a) => a.startsWith("select='gt(scene")) && args.includes("-i")) return base2(cmd, ["-skip_frame", "nokey", ...args], o);
-    if (cmd !== "yt-dlp") return base2(cmd, args, o);
-    const template = args[args.indexOf("-o") + 1];
-    if (!args.includes("-o") || !template) return { ok: false, status: 1, stdout: "", stderr: "a local file is only ever downloaded" };
-    symlinkSync(path, template.replace("%(ext)s", extname2(path).slice(1) || "mp4"));
-    return { ok: true, status: 0, stdout: "", stderr: "" };
-  };
-  const meta = readVideoRun(runDir)?.meta;
-  const url = meta && /^https?:\/\//i.test(meta.webpageUrl) ? meta.webpageUrl : "https://localhost/";
-  return extractFrames(runDir, { effort: opts.effort, url, deps: { run: run2, have: opts.have ?? have } });
 }
 
 // src/version.ts

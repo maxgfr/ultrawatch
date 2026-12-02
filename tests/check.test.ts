@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkAnswer, isVideoCitation, NOTE_KINDS, normalizeCitations, stampSeconds, videosOf } from "../src/check.js";
+import { checkAnswer, isVideoCitation, NOTE_KINDS, normalizeCitations, videosOf } from "../src/check.js";
+import { stampSeconds } from "../src/engine.js";
 
 const TED = join(import.meta.dirname, "..", "evals", "cases", "ted");
 
@@ -47,6 +48,7 @@ describe("citations", () => {
     for (const t of ["12:34", "S1", "V1", "V1 12:3", "V 12:34", "v1 12:34", "V1 12:34:56:78"]) expect(isVideoCitation(t), t).toBe(false);
     expect(stampSeconds("12:34")).toBe(754);
     expect(stampSeconds("1:02:03")).toBe(3723);
+    for (const t of ["12:75", "1:75:00", "M", "12:3"]) expect(stampSeconds(t), t).toBeUndefined();
   });
 });
 
@@ -105,6 +107,17 @@ describe("checkAnswer on a single video", () => {
     const bad = checkAnswer(TED, "No system teaches dance every day the way it teaches mathematics [V1 09:06; V1 19:59].");
     if ("error" in bad) throw new Error(bad.error);
     expect(bad.problems.map((p) => p.kind)).toEqual(["no-segment"]);
+  });
+
+  it("refuses a stamp that cannot point anywhere, grouped or not", () => {
+    for (const cite of ["[V1 02:75]", "[V1 02:16, 02:75]"]) {
+      const r = checkAnswer(TED, `Children starting school this year will retire around 2065 ${cite}.`);
+      if ("error" in r) throw new Error(r.error);
+      expect(
+        r.problems.map((p) => [p.kind, p.message]),
+        cite,
+      ).toEqual([["bad-stamp", "[V1 02:75] — 02:75 is not a time — seconds, and minutes past an hour, run to 59"]]);
+    }
   });
 });
 

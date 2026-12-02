@@ -15,16 +15,20 @@ import {
   enabledTranscribers,
   envName,
   extractFrames,
+  extractLocalFrames,
   FRAME_EFFORT,
   type FrameEffort,
+  fetchLocalRun,
   fetchVideoCorpus,
   fetchVideoRun,
   formatStamp,
   have,
   isInvokedDirectly,
+  isLocalVideo,
   isNoWrite,
   listVideoRuns,
   jsonLine,
+  localFileOf,
   parseArgs,
   searchVideoRuns,
   VIDEO_TRANSCRIBERS,
@@ -36,7 +40,6 @@ import {
 } from "./engine.js";
 import { runHtml } from "./html.js";
 import { pagesIn, serve } from "./serve.js";
-import { extractLocalFrames, fetchLocalRun, isLocalVideo, localFileOf } from "./local.js";
 import { VERSION } from "./version.js";
 
 export const HELP = `ultrawatch v${VERSION} (webindex ${ENGINE_VERSION})

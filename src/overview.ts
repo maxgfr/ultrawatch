@@ -2,8 +2,7 @@
 // long each part runs, and how densely it is spoken. Computed from the run
 // (segments, chapters) and the summary's own sections and stamps; rendered as
 // plain HTML and inline SVG, so the page still fetches nothing.
-import { formatStamp, type VideoChapter, type VideoSegment } from "./engine.js";
-import { stampSeconds } from "./stamps.js";
+import { formatStamp, stampSeconds, type VideoChapter, type VideoSegment } from "./engine.js";
 
 export interface Part {
   title: string;

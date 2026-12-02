@@ -7,6 +7,7 @@ import {
   formatStamp,
   listVideoRuns,
   readVideoRun,
+  stampSeconds,
   unitTexts,
   type VideoRunMeta,
   type VideoSegment,
@@ -26,16 +27,10 @@ const SLACK_S = 5;
 
 const STAMP = /^V(\d+) ((?:\d+:)?\d{1,2}:\d{2})$/;
 const META = /^(?:V(\d+) )?M$/;
-const BARE_STAMP = /^(?:\d+:)?\d{1,2}:\d{2}$/;
 
 /** Is this bracketed token one of ours? */
 export function isVideoCitation(token: string): boolean {
   return STAMP.test(token) || META.test(token);
-}
-
-/** `12:34` or `1:02:03` in seconds. */
-export function stampSeconds(stamp: string): number {
-  return stamp.split(":").reduce((acc, p) => acc * 60 + Number(p), 0);
 }
 
 /**
@@ -54,7 +49,7 @@ export function normalizeCitations(answer: string): string {
       if (m) {
         video = m[1] !== undefined ? `V${m[1]}` : video;
         out.push(p);
-      } else if (video && BARE_STAMP.test(p)) out.push(`${video} ${p}`);
+      } else if (video && STAMP.test(`${video} ${p}`)) out.push(`${video} ${p}`);
       else return whole; // not a citation bracket: leave it exactly as written
     }
     return link !== undefined || out.join("; ") !== inner ? `[${out.join("; ")}]` : whole;
@@ -127,7 +122,7 @@ export function videosOf(dir: string, videos?: string[]): Map<string, CheckedVid
 export interface CheckProblem {
   line?: number;
   /** `inert` and `meta-only` are notes: they do not fail the check. */
-  kind: "empty" | "uncited" | "unknown-video" | "unread-video" | "past-end" | "no-segment" | "inert" | "meta-only";
+  kind: "empty" | "uncited" | "unknown-video" | "unread-video" | "bad-stamp" | "past-end" | "no-segment" | "inert" | "meta-only";
   message: string;
 }
 
@@ -238,6 +233,8 @@ function judge(tok: string, videos: Map<string, CheckedVideo>, line: number | un
   if (v.unread) return [{ line, kind: "unread-video", message: `[${tok}] — ${label} was never read (${v.unread}), so it grounds nothing` }];
   if (!stamp) return [];
   const t = stampSeconds(stamp[2]!);
+  // 12:75 has the shape of a stamp but points nowhere: it grounds nothing.
+  if (t === undefined) return [{ line, kind: "bad-stamp", message: `[${tok}] — ${stamp[2]} is not a time — seconds, and minutes past an hour, run to 59` }];
   const duration = v.meta?.duration;
   if (duration !== undefined && t > duration + 1) return [{ line, kind: "past-end", message: `[${tok}] — ${label} is only ${formatStamp(duration)} long` }];
   // Slack from the stamp a reader sees: a segment starting at 27.1 s shows 00:27.
