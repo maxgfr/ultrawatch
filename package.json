@@ -61,7 +61,7 @@
     "@types/node": "^20.19.43",
     "@vitest/coverage-v8": "^4.1.11",
     "semantic-release": "^25.0.9",
-    "tsup": "^8.5.1",
+    "tsup": "^9.0.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.11",
     "@maxgfr/webindex": "https://codeload.github.com/maxgfr/webindex/tar.gz/43db19dfd4c4f0dd29f822dd9b089be2d058e627"
