@@ -51,6 +51,7 @@ import { mkdir, open, readFile, rename, rm, stat, writeFile } from "fs/promises"
 import { existsSync as existsSync8, statSync as statSync6 } from "fs";
 import { isAbsolute as isAbsolute2, join as join11 } from "path";
 import { join as join12 } from "path";
+import { createHash as createHash3 } from "crypto";
 import { createContext, Script } from "vm";
 import { promisify } from "util";
 import { gunzip } from "zlib";
@@ -3529,9 +3530,18 @@ function looksLikeJunkExtraction(text) {
   const prose = t.split("\n").filter((l) => l.trim().length >= 60 && !JUNK_PATTERNS.some(([re]) => re.test(l))).length;
   return prose < 3 ? strong[1] : void 0;
 }
+function readFellShort(res) {
+  if (REFUSED_STATUS.has(res.status)) return res.status ? `got HTTP ${res.status}` : "got no answer";
+  if (res.status < 200 || res.status >= 300) return void 0;
+  const junk = looksLikeJunkExtraction(res.text);
+  if (junk) return `read a ${junk}`;
+  return res.text.trim().length < THIN_READ_CHARS ? "found almost no text" : void 0;
+}
 var JUNK_PATTERNS;
 var CHALLENGE_PAGES;
 var CHALLENGE_MAX_CHARS;
+var REFUSED_STATUS;
+var THIN_READ_CHARS;
 var init_junk = __esm({
   "src/junk.ts"() {
     "use strict";
@@ -3564,9 +3574,19 @@ var init_junk = __esm({
       [/^\W*(?:#+\s*)?making sure you(?:'|’| a)re not a bot\b/i, "anti-bot proof-of-work challenge"],
       [/\bset up anubis to protect (?:the|this) server\b|\bprotected by anubis\b/i, "anti-bot proof-of-work challenge"],
       // Apple's forums interstitial and its kin.
-      [/^\W*(?:#+\s*)?security verification in progress\b|\bplease wait while we verify your browser\b/i, "anti-bot interstitial"]
+      [/^\W*(?:#+\s*)?security verification in progress\b|\bplease wait while we verify your browser\b/i, "anti-bot interstitial"],
+      // A bot-protection block page as a headless browser renders it — lemonde.fr
+      // serves Firecrawl Local this one: an apology, then a CAPTCHA.
+      [/\ba required part of this site couldn[’']t load\b/i, "anti-bot interstitial"],
+      // A CAPTCHA's prompt: Amazon's, the French one on lemonde.fr's block page, the generic one.
+      [
+        /\benter the characters (?:you see|shown|displayed)(?: (?:below|in the image))?\b|\btype the characters you see in (?:this|the) image\b|\bentrez les caractères affichés dans l[’']image\b/i,
+        "CAPTCHA challenge"
+      ]
     ];
     CHALLENGE_MAX_CHARS = 4e3;
+    REFUSED_STATUS = /* @__PURE__ */ new Set([0, 401, 402, 403, 429, 503]);
+    THIN_READ_CHARS = 200;
   }
 });
 function canShowWindow(platform = process.platform, env2 = process.env) {
@@ -3581,7 +3601,7 @@ function humanWall(text) {
   const t = text.trim();
   return t && t.length < LOGIN_WALL_MAX && LOGIN_WALL.test(t.slice(0, 800)) ? "login wall" : void 0;
 }
-var RENDER_STATUS;
+var worthRendering;
 var LOGIN_WALL;
 var LOGIN_WALL_MAX;
 var init_mode = __esm({
@@ -3589,7 +3609,7 @@ var init_mode = __esm({
     "use strict";
     init_brand();
     init_junk();
-    RENDER_STATUS = /* @__PURE__ */ new Set([0, 401, 403, 429, 503]);
+    worthRendering = readFellShort;
     LOGIN_WALL = /\b(?:sign|log) ?in (?:to (?:continue|read|view|see|access|keep reading)|or (?:sign up|register|create an account))\b|\byou (?:must|need to|have to) (?:be )?(?:signed|logged) ?in\b|\bplease (?:sign|log) ?in\b/i;
     LOGIN_WALL_MAX = 1500;
   }
@@ -3868,10 +3888,10 @@ function detectBrowserBinary(opts = {}) {
   const home = opts.home ?? homedir();
   const explicit = opts.env ? opts.env("BROWSER_BIN") : env("BROWSER_BIN");
   if (explicit) {
-    const bare = !/[\\/]/.test(explicit);
+    const bare2 = !/[\\/]/.test(explicit);
     const win = platform === "win32";
     const names = win && !/\.[a-z0-9]+$/i.test(explicit) ? [explicit, `${explicit}.exe`] : [explicit];
-    const options = bare ? (sys.PATH ?? (win ? sys.Path : void 0) ?? "").split(win ? ";" : ":").filter(Boolean).flatMap((d) => names.map((n) => (win ? win32 : posix).join(d, n))) : [explicit];
+    const options = bare2 ? (sys.PATH ?? (win ? sys.Path : void 0) ?? "").split(win ? ";" : ":").filter(Boolean).flatMap((d) => names.map((n) => (win ? win32 : posix).join(d, n))) : [explicit];
     const found = options.find(exists);
     if (!found) throw new Error(`BROWSER_BIN points at "${explicit}", which is not an executable file`);
     return { kind: kindOf(found), path: found };
@@ -3941,9 +3961,9 @@ __export(discovery_exports, {
   parseCdpEndpoint: () => parseCdpEndpoint
 });
 function assertLoopback(host) {
-  const bare = host.replace(/^\[|\]$/g, "").toLowerCase();
-  if (!LOOPBACK.has(bare)) throw new Error(`refusing non-loopback DevTools host "${host}" (only 127.0.0.1, ::1 and localhost are allowed)`);
-  return bare;
+  const bare2 = host.replace(/^\[|\]$/g, "").toLowerCase();
+  if (!LOOPBACK.has(bare2)) throw new Error(`refusing non-loopback DevTools host "${host}" (only 127.0.0.1, ::1 and localhost are allowed)`);
+  return bare2;
 }
 function loopbackSocketUrl(wsUrl) {
   let url;
@@ -3977,8 +3997,8 @@ function checkPort(port, input) {
   return port;
 }
 function dialHost(host) {
-  const bare = assertLoopback(host);
-  return bare === "localhost" ? "127.0.0.1" : bare;
+  const bare2 = assertLoopback(host);
+  return bare2 === "localhost" ? "127.0.0.1" : bare2;
 }
 async function http(method, port, host, path, timeoutMs = REQUEST_TIMEOUT_MS) {
   const { request } = await import("http");
@@ -6468,6 +6488,487 @@ var init_locale = __esm({
     NO_REGION = "wt";
   }
 });
+var DEFAULT_TTL_MS;
+var namedCacheDir;
+var TEXT_VARIANTS;
+var MARKDOWN_VARIANTS;
+var PLAIN;
+var sameFormat;
+var PDF_CACHE_NS;
+var DOC_CACHE_NS;
+var VIDEO_CACHE_NS;
+var DOCUMENT_NAMESPACES;
+var WRITTEN_NAMESPACES;
+var mode;
+var hashBody;
+var ensured;
+var announced;
+var wouldRescue;
+var wouldRender;
+var WRITER_TMP;
+var ORPHAN_GRACE_MS;
+var init_cache = __esm({
+  "src/cache.ts"() {
+    "use strict";
+    init_fetch();
+    init_doc();
+    init_video();
+    init_firecrawl();
+    init_url();
+    init_no_write();
+    init_private_dir();
+    init_brand();
+    init_mode();
+    init_junk();
+    DEFAULT_TTL_MS = 24 * 60 * 60 * 1e3;
+    namedCacheDir = () => env("CACHE_DIR") ?? brand().cacheDir;
+    TEXT_VARIANTS = ["", "consent", "full"];
+    MARKDOWN_VARIANTS = ["md", "consent-md", "full-md"];
+    PLAIN = [""];
+    sameFormat = (variant) => MARKDOWN_VARIANTS.includes(variant) ? MARKDOWN_VARIANTS : TEXT_VARIANTS;
+    PDF_CACHE_NS = "pdf";
+    DOC_CACHE_NS = "doc";
+    VIDEO_CACHE_NS = "video";
+    DOCUMENT_NAMESPACES = [PDF_CACHE_NS, DOC_CACHE_NS, VIDEO_CACHE_NS, "pdf-inspector", "pdftotext", "anydoc", "ocr"];
+    WRITTEN_NAMESPACES = ["native", "firecrawl", "browser", ...DOCUMENT_NAMESPACES];
+    mode = { refresh: false, offline: false };
+    hashBody = (text) => createHash3("sha256").update(text).digest("hex").slice(0, 16);
+    ensured = /* @__PURE__ */ new Set();
+    announced = /* @__PURE__ */ new Set();
+    wouldRescue = (entry) => !entry.firecrawlTried && !entry.documentType && (entry.extractor ?? "native") === "native" && readFellShort(entry) !== void 0;
+    wouldRender = (entry) => !entry.browserTried && !entry.documentType && ["native", "firecrawl"].includes(entry.extractor ?? "native") && worthRendering(entry) !== void 0;
+    WRITER_TMP = /\.\d+\.\d+\.tmp$/;
+    ORPHAN_GRACE_MS = 10 * 60 * 1e3;
+  }
+});
+var FIRECRAWL_IMAGE_TAG;
+var FIRECRAWL_IMAGE_DIGEST;
+var FIRECRAWL_PLAYWRIGHT_DIGEST;
+var FIRECRAWL_POSTGRES_DIGEST;
+var FIRECRAWL_LOCAL_VERSION;
+var init_firecrawl_pins = __esm({
+  "src/firecrawl-pins.ts"() {
+    "use strict";
+    FIRECRAWL_IMAGE_TAG = "2.11.892";
+    FIRECRAWL_IMAGE_DIGEST = "sha256:ef3c128b37e933637882335249c28f201c19568eb13bc03a30f5d2673b5e22bd";
+    FIRECRAWL_PLAYWRIGHT_DIGEST = "sha256:227ce3d8059173925a5a0697c63a1e947662cca934a609151651f578774edd5d";
+    FIRECRAWL_POSTGRES_DIGEST = "sha256:ee267d9b736b15939c8306029d138ec98b38896bcdfb62f7aaa54f5118b61426";
+    FIRECRAWL_LOCAL_VERSION = "0.1.1";
+  }
+});
+function embedModel() {
+  return env("EMBED_MODEL") ?? "nomic-embed-text";
+}
+var COMPOSE_YAML;
+var SEARXNG_SETTINGS_YAML;
+var FIRECRAWL_ENV;
+var DEFAULT_PULL_TIMEOUT_MS;
+var UP_TIMEOUT_MS;
+var DOWN_TIMEOUT_MS;
+var PS_TIMEOUT_MS;
+var MODEL_PULL_TIMEOUT_MS;
+var DAEMON_PROBE_TIMEOUT_MS;
+var STACKS;
+var STACK_SERVICES;
+var SERVICE_PROFILES;
+var LOCAL_BIN;
+var LOCAL_PORT;
+var LOCAL_BASE;
+var LOCAL_UP_TIMEOUT_MS;
+var LOCAL_STOP_WAIT_MS;
+var AUTOSTART_RETRY_MS;
+var AUTOSTART_WAIT_MS;
+var AUTOSTART_POLL_MS;
+var CLAIM_STALE_MS;
+var UPKEEP_RETRY_MS;
+var UPDATE_RETRY_MS;
+var UPDATE_STALE_MS;
+var UPDATE_TIMEOUT_MS;
+var VERSION_TIMEOUT_MS;
+var VERSION_RE;
+var installedMemo;
+var UPDATE_SCRIPT;
+var PROBE_SCRIPT;
+var init_stack = __esm({
+  "src/stack.ts"() {
+    "use strict";
+    init_brand();
+    init_cache();
+    init_firecrawl();
+    init_firecrawl_pins();
+    COMPOSE_YAML = `# Optional, fully-local, no-API-key stack for a semantic mode, web
+# search and content extraction. Start it with \`{{CLI}} semantic up\` (or
+# \`docker compose --profile all up -d\`). The published bundle stays
+# dependency-free \u2014 it only speaks HTTP to these containers on localhost;
+# nothing here is required for Tier-1 retrieval.
+#
+# Profiles let you start subsets:
+#   --profile semantic  \u2192 qdrant + ollama (vector search)
+#   --profile search    \u2192 searxng (web discovery)
+#   --profile all       \u2192 everything above
+#   --profile extract   \u2192 firecrawl (content cleaning; \`{{CLI}} firecrawl up\`)
+# \u2500\u2500 One stack, however many tools use it \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+# Any tool needing SearXNG or Firecrawl binds the SAME host ports. Run two from
+# separate compose projects and only one can ever be up: the second fails with
+# "port is already allocated", after leaving its sidecars running.
+#
+# So this file uses one fixed project name, one set of container names and one
+# set of volumes. A second tool bringing the stack up is a no-op against the
+# containers already running, and the whole thing costs one machine's worth of
+# RAM rather than one per tool.
+#
+# WARNING: any tool shipping its own copy of these service blocks must keep them
+# byte-identical. Docker compares the RESOLVED config, so a divergence makes an
+# up from one recreate the other's running containers.
+
+name: skills
+
+services:
+  # Vector database \u2014 Apache-2.0, self-hosted, no key.
+  qdrant:
+    image: qdrant/qdrant:v1.18.2
+    container_name: skills-qdrant
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant:/qdrant/storage
+    restart: unless-stopped
+    profiles: ["semantic", "all"]
+    healthcheck:
+      # The image ships no curl/wget \u2014 probe the REST port over bash's /dev/tcp.
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # Local embedding server \u2014 no key, no data leaves the machine. Pull the model
+  # once: \`docker compose exec ollama ollama pull nomic-embed-text\`
+  # (\`{{CLI}} semantic up\` does this for you).
+  ollama:
+    image: ollama/ollama:0.30.7
+    container_name: skills-ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+    profiles: ["semantic", "all"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # Self-hosted metasearch for keyless web discovery. JSON output is enabled in
+  # docker/searxng/settings.yml so the engine can be queried programmatically.
+  # Also backs Firecrawl's keyless /search through SEARXNG_ENDPOINT.
+  searxng:
+    image: searxng/searxng:2026.6.11-a1490676e
+    container_name: skills-searxng
+    ports:
+      - "127.0.0.1:8888:8080"
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:8888/
+      # The image's entrypoint runs as root and, by default, chowns its config
+      # mount to its own user (uid 977) \u2014 on Linux that is the host directory,
+      # which then belongs to someone else, cannot even be read back, and the
+      # stack refuses to be driven from it. Told not to, it only warns.
+      - FORCE_OWNERSHIP=false
+    volumes:
+      # Read-only: the settings are this binary's, verified before every docker
+      # call, and nothing in the container may change them \u2014 not the chown
+      # above, nor the settings.yml.new it drops beside a file older than its
+      # own template.
+      - ./docker/searxng:/etc/searxng:ro
+    restart: unless-stopped
+    profiles: ["search", "all"]
+    healthcheck:
+      # busybox wget is in the image; /healthz answers on the container port.
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # Self-hosted Firecrawl \u2014 keyless content cleaning. Fetches a page with a real
+  # browser and returns main-content markdown, which beats the built-in regex
+  # HTML stripper on nav/cookie chrome and is the only way JS-rendered pages
+  # yield any text at all. Keyless because USE_DB_AUTHENTICATION=false; see
+  # docker/firecrawl/firecrawl.env for the tunables.
+  #
+  # Deliberately NOT in the "all" profile: it is ~3 GB of images and 5
+  # containers, and \`{{CLI}} semantic up\` must stay cheap.
+  #
+  #   docker compose --profile search --profile extract up -d --wait
+  firecrawl:
+    image: ghcr.io/firecrawl/firecrawl:${FIRECRAWL_IMAGE_TAG}@${FIRECRAWL_IMAGE_DIGEST}
+    container_name: skills-firecrawl
+    ports:
+      - "127.0.0.1:3002:3002"
+    env_file:
+      - ./docker/firecrawl/firecrawl.env
+    environment:
+      # Wiring lives here; tunables live in the env file above.
+      - HOST=0.0.0.0
+      - PORT=3002
+      - ENV=local
+      - REDIS_URL=redis://firecrawl-redis:6379
+      - REDIS_RATE_LIMIT_URL=redis://firecrawl-redis:6379
+      - PLAYWRIGHT_MICROSERVICE_URL=http://firecrawl-playwright:3000/scrape
+      - POSTGRES_HOST=firecrawl-postgres
+      - NUQ_RABBITMQ_URL=amqp://firecrawl-rabbitmq:5672
+      # Keeps /search keyless by delegating to the searxng service above.
+      # Unreachable when the \`search\` profile is down \u2014 Firecrawl then falls
+      # back to DuckDuckGo on its own.
+      - SEARXNG_ENDPOINT=http://searxng:8080
+    command: node dist/src/harness.js --start-docker
+    depends_on:
+      firecrawl-redis:
+        condition: service_started
+      firecrawl-playwright:
+        condition: service_started
+      firecrawl-postgres:
+        condition: service_started
+      firecrawl-rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    profiles: ["extract"]
+    # The image ships no curl/wget, but it is a Node image \u2014 probe with node.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    # Trimmed for a 16 GB laptop; upstream asks for 4 CPU / 8 GB. Measured at
+    # 2.3 GB steady under 5 concurrent scrapes, so 3 GB was too tight a cap \u2014
+    # MAX_RAM=0.8 in the env file makes Firecrawl self-throttle at ~3.2 GB
+    # (through 2.10; 2.11 no longer reads it, and this cap is what bounds it).
+    cpus: 2.0
+    mem_limit: 4g
+    memswap_limit: 4g
+
+  # Headless-browser sidecar \u2014 this is what makes JS-rendered pages extractable.
+  firecrawl-playwright:
+    image: ghcr.io/firecrawl/playwright-service:latest@${FIRECRAWL_PLAYWRIGHT_DIGEST}
+    container_name: skills-firecrawl-playwright
+    environment:
+      - PORT=3000
+      - BLOCK_MEDIA=true
+      - MAX_CONCURRENT_PAGES=4
+    restart: unless-stopped
+    profiles: ["extract"]
+    cpus: 1.5
+    mem_limit: 2g
+    memswap_limit: 2g
+    tmpfs:
+      - /tmp/.cache:noexec,nosuid,size=512m
+
+  firecrawl-redis:
+    image: redis:alpine
+    container_name: skills-firecrawl-redis
+    command: redis-server --bind 0.0.0.0
+    restart: unless-stopped
+    profiles: ["extract"]
+
+  firecrawl-rabbitmq:
+    image: rabbitmq:3-management
+    container_name: skills-firecrawl-rabbitmq
+    restart: unless-stopped
+    profiles: ["extract"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  firecrawl-postgres:
+    image: ghcr.io/firecrawl/nuq-postgres:latest@${FIRECRAWL_POSTGRES_DIGEST}
+    container_name: skills-firecrawl-postgres
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=postgres
+    volumes:
+      - firecrawl_pg:/var/lib/postgresql/data
+    restart: unless-stopped
+    profiles: ["extract"]
+
+volumes:
+  qdrant:
+  ollama:
+  firecrawl_pg:
+`;
+    SEARXNG_SETTINGS_YAML = `# Minimal SearXNG config for keyless, self-hosted web discovery. The important
+# bit is enabling the JSON output format so the CLI can query it
+# programmatically (\`/search?format=json\`) \u2014 most PUBLIC instances disable it,
+# which is why a local one ships here.
+#
+# The service names and ports below are deliberately stable, so several tools on
+# one machine share a single container rather than each starting their own.
+use_default_settings: true
+
+server:
+  # Override with a real random secret if you expose this beyond localhost.
+  secret_key: "searxng-local-dev-change-me"
+  # The limiter/bot-detection middleware answers 403 to format=json requests.
+  limiter: false
+  image_proxy: false
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  formats:
+    - html
+    - json
+`;
+    FIRECRAWL_ENV = `# Tunables for the self-hosted Firecrawl stack (docker compose --profile extract).
+# Wiring (hostnames, ports, SEARXNG_ENDPOINT) lives in docker-compose.yml and
+# overrides anything set here.
+
+# THIS is what makes the API keyless through 2.10. Turning it on would require a
+# Supabase project; there is no reason to for a localhost stack. 2.11 dropped
+# the setting: its open-source build has no authentication to turn on.
+USE_DB_AUTHENTICATION=false
+
+# Firecrawl's Rust PDF extractor, which is OFF by default upstream. Without it
+# Firecrawl falls back to pdf-parse (JS) for PDFs. Still keyless: this is the
+# local Rust path, not the MinerU / Fire PDF routes, which need API credentials.
+# Reached as a rung of the PDF ladder when the built-in reader finds no text.
+PDF_RUST_EXTRACT_ENABLE=true
+
+# Postgres credentials for the bundled nuq-postgres container. It is not
+# published on a host port, so these never leave the compose network.
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_DB=postgres
+POSTGRES_PORT=5432
+
+# Admin queue dashboard at http://localhost:3002/admin/CHANGEME/queues
+BULL_AUTH_KEY=CHANGEME
+
+# Concurrency, trimmed for a laptop. Upstream defaults are 8/5/5/10 and assume
+# a 4-CPU / 8-GB box; these keep the stack near ~4 GB total. Read through 2.10
+# only, like MAX_CPU / MAX_RAM below: 2.11 runs NUQ_WORKER_COUNT scrape workers
+# (5 by default) and is bounded by the container's cpus / mem_limit.
+NUM_WORKERS_PER_QUEUE=2
+MAX_CONCURRENT_JOBS=3
+BROWSER_POOL_SIZE=2
+CRAWL_CONCURRENT_REQUESTS=4
+
+# Back off before the host runs out of headroom.
+MAX_CPU=0.8
+MAX_RAM=0.8
+
+LOGGING_LEVEL=info
+`;
+    DEFAULT_PULL_TIMEOUT_MS = 12e5;
+    UP_TIMEOUT_MS = 3e5;
+    DOWN_TIMEOUT_MS = 12e4;
+    PS_TIMEOUT_MS = 3e4;
+    MODEL_PULL_TIMEOUT_MS = 6e5;
+    DAEMON_PROBE_TIMEOUT_MS = 15e3;
+    STACKS = {
+      searxng: {
+        profiles: ["search"],
+        summary: "SearXNG is up (:8888) \u2014 keyless discovery, JSON API enabled.",
+        ports: [[8888, "SearXNG", "SEARXNG"]]
+      },
+      firecrawl: {
+        profiles: ["search", "extract"],
+        summary: "Firecrawl is up (:3002 \xB7 playwright \xB7 redis \xB7 rabbitmq \xB7 postgres), with SearXNG behind it.",
+        ports: [
+          [8888, "SearXNG", "SEARXNG"],
+          [3002, "Firecrawl", "FIRECRAWL"]
+        ],
+        postUp: () => [
+          "  keyless: USE_DB_AUTHENTICATION=false \u2014 no API key is sent or needed.",
+          "  effect:  pages are now cleaned by a real browser; --firecrawl off opts out."
+        ]
+      },
+      semantic: {
+        profiles: ["semantic"],
+        summary: "Qdrant (:6333) and Ollama (:11434) are up.",
+        ports: [
+          [6333, "Qdrant", "QDRANT"],
+          [11434, "Ollama", "OLLAMA"]
+        ],
+        postUp: (file, run2) => {
+          const model = embedModel();
+          const pull = run2("docker", ["compose", "-f", file, "exec", "-T", "ollama", "ollama", "pull", model], { timeoutMs: MODEL_PULL_TIMEOUT_MS, capture: true });
+          return [pull.ok ? `  model:   ${model} ready` : `  model:   pull it yourself: docker compose -f ${file} exec ollama ollama pull ${model}`];
+        }
+      },
+      all: {
+        profiles: ["all", "extract"],
+        summary: "The whole stack is up (Qdrant \xB7 Ollama \xB7 SearXNG \xB7 Firecrawl).",
+        ports: [
+          [6333, "Qdrant", "QDRANT"],
+          [11434, "Ollama", "OLLAMA"],
+          [8888, "SearXNG", "SEARXNG"],
+          [3002, "Firecrawl", "FIRECRAWL"]
+        ],
+        postUp: (file, run2) => STACKS.semantic.postUp(file, run2)
+      }
+    };
+    STACK_SERVICES = Object.keys(STACKS);
+    SERVICE_PROFILES = Object.fromEntries(Object.entries(STACKS).map(([k, v]) => [k, v.profiles]));
+    LOCAL_BIN = "firecrawl-local";
+    LOCAL_PORT = 3002;
+    LOCAL_BASE = `http://127.0.0.1:${LOCAL_PORT}`;
+    LOCAL_UP_TIMEOUT_MS = 2e4;
+    LOCAL_STOP_WAIT_MS = 5e3;
+    AUTOSTART_RETRY_MS = 3e4;
+    AUTOSTART_WAIT_MS = 3e3;
+    AUTOSTART_POLL_MS = 100;
+    CLAIM_STALE_MS = 1e4;
+    UPKEEP_RETRY_MS = 3e4;
+    UPDATE_RETRY_MS = 24 * 60 * 60 * 1e3;
+    UPDATE_STALE_MS = 30 * 60 * 1e3;
+    UPDATE_TIMEOUT_MS = 25 * 60 * 1e3;
+    VERSION_TIMEOUT_MS = 1e4;
+    VERSION_RE = /(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/;
+    installedMemo = /* @__PURE__ */ new Map();
+    UPDATE_SCRIPT = `
+const { spawnSync } = require("node:child_process");
+const { rmSync, writeFileSync } = require("node:fs");
+const [cargo, version, statePath, lockPath, timeoutMs] = process.argv.slice(1);
+const at = Date.now();
+const args = ["install", "firecrawl-local", "--version", version, "--locked"];
+console.log("[" + new Date(at).toISOString() + "] " + cargo + " " + args.join(" "));
+const r = spawnSync(cargo, args, { stdio: "inherit", timeout: Number(timeoutMs) });
+const ok = !r.error && r.status === 0;
+console.log("[" + new Date().toISOString() + "] " + (ok ? "installed firecrawl-local " + version : "failed: " + (r.error ? r.error.message : "exit " + r.status)));
+try { writeFileSync(statePath, JSON.stringify({ version, at, ok }) + "\\n", { mode: 0o600 }); } catch {}
+rmSync(lockPath, { force: true });
+`;
+    PROBE_SCRIPT = `
+const url = process.argv[1];
+const end = Date.now() + Number(process.argv[2]);
+const bearer = process.env.STACK_PROBE_BEARER;
+(async () => {
+  for (;;) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 2000);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal, headers: bearer ? { authorization: "Bearer " + bearer } : {} });
+      const body = (await res.text()).slice(0, 4096);
+      process.stdout.write(JSON.stringify({ status: res.status, contentType: res.headers.get("content-type"), body }));
+      return;
+    } catch {
+    } finally {
+      clearTimeout(t);
+    }
+    if (Date.now() >= end) return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+})();
+`;
+  }
+});
 var FIRECRAWL_DEFAULT_BASE;
 var PROBE_TIMEOUT_MS2;
 var PROBE_BODY_BYTES;
@@ -6478,13 +6979,21 @@ var SCRAPE_MAX_AGE_MS;
 var PROBE_DOWN_TTL_MS;
 var ProbeMemo;
 var probeCache;
+var engineCache;
+var CRAWL_POLL_MS;
+var CRAWL_STATUS_MAX_BYTES;
+var CRAWL_START_TIMEOUT_MS;
+var CRAWL_CANCEL_TIMEOUT_MS;
 var prefixCache;
+var OPTIONAL_SCRAPE_KEYS;
+var refusedScrapeKeys;
 var init_firecrawl = __esm({
   "src/firecrawl.ts"() {
     "use strict";
     init_brand();
     init_fetch();
     init_locale();
+    init_stack();
     init_trim();
     FIRECRAWL_DEFAULT_BASE = "http://localhost:3002";
     PROBE_TIMEOUT_MS2 = 2e3;
@@ -6507,6 +7016,15 @@ var init_firecrawl = __esm({
         this.entries.set(key, entry);
         return entry.verdict;
       }
+      /**
+       * Drop `key`'s verdict if it is a settled "down", so the next `get` probes
+       * again. An "up" one, or one still being probed, is kept: of many callers
+       * that saw the same "down", the first to forget it starts the new probe and
+       * the rest share it.
+       */
+      forgetDown(key) {
+        if (this.entries.get(key)?.downAt !== void 0) this.entries.delete(key);
+      }
       markDown(key) {
         this.entries.set(key, { verdict: Promise.resolve(false), downAt: Date.now() });
       }
@@ -6515,7 +7033,76 @@ var init_firecrawl = __esm({
       }
     };
     probeCache = new ProbeMemo();
+    engineCache = /* @__PURE__ */ new Map();
+    CRAWL_POLL_MS = 250;
+    CRAWL_STATUS_MAX_BYTES = 256 * 1024 * 1024;
+    CRAWL_START_TIMEOUT_MS = 15e3;
+    CRAWL_CANCEL_TIMEOUT_MS = 5e3;
     prefixCache = /* @__PURE__ */ new Map();
+    OPTIONAL_SCRAPE_KEYS = /* @__PURE__ */ new Set(["maxAge"]);
+    refusedScrapeKeys = /* @__PURE__ */ new Map();
+  }
+});
+var LABEL_MAX;
+var DESTINATION_MAX;
+var LITERAL_OPEN;
+var LITERAL_CLOSE;
+var AUTOLINK;
+var INLINE_HTML;
+var HTML_COMMENT_END;
+var ASCII_PUNCT;
+var STAR_EMPHASIS;
+var UNDERSCORE_EMPHASIS;
+var STRIKE2;
+var LITERALS;
+var FENCE;
+var ATX;
+var ATX_CLOSE2;
+var SETEXT;
+var THEMATIC_BREAK;
+var REFERENCE_DEFINITION;
+var BLOCKQUOTE;
+var LIST_MARKER;
+var TASK_BOX;
+var TABLE_DELIMITER;
+var FRONT_MATTER_LINE;
+var SKIP_LABEL;
+var NAV_HEADING;
+var NAV_FILLER;
+var NAV_WORD_MAX;
+var bare;
+var init_markdown_text = __esm({
+  "src/markdown-text.ts"() {
+    "use strict";
+    init_entities();
+    LABEL_MAX = 2e3;
+    DESTINATION_MAX = 8e3;
+    LITERAL_OPEN = "\uE000";
+    LITERAL_CLOSE = "\uE001";
+    AUTOLINK = /^<([a-z][a-z0-9+.-]{1,31}:[^<>\s]*)>/i;
+    INLINE_HTML = /^<\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?\/?>/;
+    HTML_COMMENT_END = "-->";
+    ASCII_PUNCT = /[!-/:-@[-`{-~]/;
+    STAR_EMPHASIS = /(?<![\\*])\*{1,3}(?=[^\s*])|(?<=[^\s*])\*{1,3}(?!\*)/g;
+    UNDERSCORE_EMPHASIS = /(?<![\p{L}\p{N}_])_{1,3}(?=[^\s_])|(?<=[^\s_])_{1,3}(?![\p{L}\p{N}_])/gu;
+    STRIKE2 = /~~(?=\S)|(?<=\S)~~/g;
+    LITERALS = /\uE000(\d+)\uE001/g;
+    FENCE = /^ {0,3}(`{3,}|~{3,})/;
+    ATX = /^ {0,3}(#{1,6})(?:[ \t]+|$)(.*)$/;
+    ATX_CLOSE2 = /[ \t]+#+[ \t]*$/;
+    SETEXT = /^ {0,3}(=+|-+)[ \t]*$/;
+    THEMATIC_BREAK = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
+    REFERENCE_DEFINITION = /^ {0,3}\[[^\]]+\]:[ \t]*\S+/;
+    BLOCKQUOTE = /^ {0,3}>[ \t]?/;
+    LIST_MARKER = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)/;
+    TASK_BOX = /^\[[ xX]\][ \t]+/;
+    TABLE_DELIMITER = /^[ \t]*(?:\|[ \t]*)?:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*(?:\|[ \t]*)?$/;
+    FRONT_MATTER_LINE = /^(?:[\w-]+:(?:[ \t].*)?|[ \t]+\S.*|- .*)?$/;
+    SKIP_LABEL = /^(?:(?:skip|jump)(?: directly)? to (?:the )?(?:main |page |primary )?(?:content|navigation|nav|search|menu|footer|main)(?: content)?|skip navigation|skip to main|(?:aller|passer|accéder) (?:directement )?au (?:contenu|menu)(?: principal)?|(?:direkt )?zum inhalt(?: springen)?|(?:saltar|ir) al contenido(?: principal)?)$/i;
+    NAV_HEADING = /^ {0,3}#{1,6}[ \t]+(?:site |main |primary )?navigation(?: menu)?[ \t]*#*[ \t]*$/i;
+    NAV_FILLER = /^[\s|·•»›/>–—-]*$/;
+    NAV_WORD_MAX = 24;
+    bare = (line) => line.replace(LIST_MARKER, "").trim();
   }
 });
 var KINDS;
@@ -6939,6 +7526,7 @@ var init_fetch = __esm({
     init_pdf();
     init_doc();
     init_firecrawl();
+    init_markdown_text();
     init_forge_host();
     init_video();
     init_mode();
@@ -8093,7 +8681,7 @@ var init_read = __esm({
     ASK_GRACE_MS = 15e3;
   }
 });
-var ENGINE_VERSION = "1.39.1";
+var ENGINE_VERSION = "1.42.2";
 init_brand();
 init_pdf();
 init_doc();
@@ -8119,6 +8707,7 @@ var OPENCODE_PERMISSIONS = JSON.stringify({
 init_exec();
 init_fetch();
 init_markdown2();
+init_markdown_text();
 init_firecrawl();
 init_text();
 init_url();
@@ -8318,74 +8907,11 @@ init_trim();
 init_url();
 init_shared();
 var probeCache2 = new ProbeMemo();
-init_brand();
-init_fetch();
-init_doc();
-init_video();
-init_firecrawl();
-init_url();
-init_no_write();
-init_private_dir();
-init_brand();
-init_mode();
-var DEFAULT_TTL_MS = 24 * 60 * 60 * 1e3;
-var PDF_CACHE_NS = "pdf";
-var DOC_CACHE_NS = "doc";
-var VIDEO_CACHE_NS = "video";
-var DOCUMENT_NAMESPACES = [PDF_CACHE_NS, DOC_CACHE_NS, VIDEO_CACHE_NS, "pdf-inspector", "pdftotext", "anydoc", "ocr"];
-var WRITTEN_NAMESPACES = ["native", "firecrawl", "browser", ...DOCUMENT_NAMESPACES];
-var ORPHAN_GRACE_MS = 10 * 60 * 1e3;
-var MODEL_PULL_TIMEOUT_MS = 6e5;
-function embedModel() {
-  return env("EMBED_MODEL") ?? "nomic-embed-text";
-}
-var STACKS = {
-  searxng: {
-    profiles: ["search"],
-    summary: "SearXNG is up (:8888) \u2014 keyless discovery, JSON API enabled.",
-    ports: [[8888, "SearXNG", "SEARXNG"]]
-  },
-  firecrawl: {
-    profiles: ["search", "extract"],
-    summary: "Firecrawl is up (:3002 \xB7 playwright \xB7 redis \xB7 rabbitmq \xB7 postgres), with SearXNG behind it.",
-    ports: [
-      [8888, "SearXNG", "SEARXNG"],
-      [3002, "Firecrawl", "FIRECRAWL"]
-    ],
-    postUp: () => [
-      "  keyless: USE_DB_AUTHENTICATION=false \u2014 no API key is sent or needed.",
-      "  effect:  pages are now cleaned by a real browser; --firecrawl off opts out."
-    ]
-  },
-  semantic: {
-    profiles: ["semantic"],
-    summary: "Qdrant (:6333) and Ollama (:11434) are up.",
-    ports: [
-      [6333, "Qdrant", "QDRANT"],
-      [11434, "Ollama", "OLLAMA"]
-    ],
-    postUp: (file, run2) => {
-      const model = embedModel();
-      const pull = run2("docker", ["compose", "-f", file, "exec", "-T", "ollama", "ollama", "pull", model], { timeoutMs: MODEL_PULL_TIMEOUT_MS, capture: true });
-      return [pull.ok ? `  model:   ${model} ready` : `  model:   pull it yourself: docker compose -f ${file} exec ollama ollama pull ${model}`];
-    }
-  },
-  all: {
-    profiles: ["all", "extract"],
-    summary: "The whole stack is up (Qdrant \xB7 Ollama \xB7 SearXNG \xB7 Firecrawl).",
-    ports: [
-      [6333, "Qdrant", "QDRANT"],
-      [11434, "Ollama", "OLLAMA"],
-      [8888, "SearXNG", "SEARXNG"],
-      [3002, "Firecrawl", "FIRECRAWL"]
-    ],
-    postUp: (file, run2) => STACKS.semantic.postUp(file, run2)
-  }
-};
-var STACK_SERVICES = Object.keys(STACKS);
-var SERVICE_PROFILES = Object.fromEntries(Object.entries(STACKS).map(([k, v]) => [k, v.profiles]));
+init_stack();
+init_firecrawl_pins();
 init_pool();
 init_run_lock();
+init_cache();
 init_no_write();
 init_no_write();
 init_fetch();
@@ -8396,10 +8922,13 @@ init_fetch();
 init_pool();
 init_html();
 init_markdown2();
+init_text();
 init_url();
+init_firecrawl();
 init_brand();
 init_fetch();
 init_pool();
+init_stack();
 init_trim();
 var MIN_ANSWER_BYTES = 4 * 1024 * 1024;
 var ANSWER_BYTES_PER_VECTOR = 128 * 1024;
@@ -8446,7 +8975,7 @@ var isTableSeparator = (line) => /\|/.test(line) && /^[\s:|-]+$/.test(line.trim(
 var isTableRow = (line) => /\|/.test(line.trim()) && !isTableSeparator(line);
 var isListItem = (line) => /^\s*([-*+]|\d+\.)\s+\S/.test(line);
 var isReferenceDefinition = (line) => /^ {0,3}\[[^\]\n]+\]:[ \t]*(?:<[^>\n]*>|\S+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*$/.test(line);
-function tableCells(line) {
+function tableCells2(line) {
   return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim()).join(" ");
 }
 function extractClaimUnits(text, opts = {}) {
@@ -8488,7 +9017,7 @@ function extractClaimUnits(text, opts = {}) {
     if (isTableRow(line)) {
       flush();
       const next = i + 1 < lines.length && !skip(i + 1) ? stripInlineCode(lines[i + 1]) : "";
-      if (!(skipHeader && isTableSeparator(next))) units.push(tag({ kind: "text", text: tableCells(stored(raw)) }));
+      if (!(skipHeader && isTableSeparator(next))) units.push(tag({ kind: "text", text: tableCells2(stored(raw)) }));
       i++;
       continue;
     }
