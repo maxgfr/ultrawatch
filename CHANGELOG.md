@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [1.7.10](https://github.com/maxgfr/ultrawatch/compare/v1.7.9...v1.7.10) (2026-12-19)
+
+
+### Bug Fixes
+
+* align corpus checks and visual citations with the CLI ([4fc7bd4](https://github.com/maxgfr/ultrawatch/commit/4fc7bd4fe3654abe81ba32a68099e879758e0f64))
+
 ## [1.7.9](https://github.com/maxgfr/ultrawatch/compare/v1.7.8...v1.7.9) (2026-12-15)
 
 
