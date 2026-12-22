@@ -9,6 +9,9 @@ updates:
       # Follows the oldest Node the toolchain runs on, not the newest release.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # tsup 9 refuses Node 20, on which CI still rebuilds the bundle.
+      - dependency-name: tsup
+        versions: [">=9"]
     commit-message:
       prefix: chore
       include: scope
