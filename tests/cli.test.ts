@@ -88,6 +88,7 @@ describe("the surface", () => {
     const skill = readFileSync(join(import.meta.dirname, "..", "skills", "ultrawatch", "SKILL.md"), "utf8");
     const universe = new Set([...VALUE_FLAGS, ...BOOL_FLAGS, "help", "version"]);
     expect(documentedFlags(skill).filter((f) => !universe.has(f))).toEqual([]);
+    expect([...VALUE_FLAGS, ...BOOL_FLAGS].filter((f) => !documentedFlags(skill).includes(f))).toEqual([]);
   });
 
   it("prints its help and version", async () => {
