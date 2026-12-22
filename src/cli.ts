@@ -86,7 +86,8 @@ COMMANDS
   check    Check an answer against its run: every claim of six words or more
            cites [V# mm:ss] (or [M] for the header's facts), every V# exists
            and was read, every stamp falls inside the video and on something
-           said or shown (±5 s of a segment or a kept frame). <run> is a
+           said or shown (±5 s of a segment or a kept frame), and words in
+           quotation marks (four or more) are the video's own. <run> is a
            video's directory, a corpus, or a directory of videos fetched one
            by one with --videos naming V1, V2… in order. Exits 1 with a
            line-by-line report otherwise; an answer with no claim fails too.

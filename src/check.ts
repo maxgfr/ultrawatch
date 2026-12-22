@@ -20,9 +20,12 @@ import {
 // the header says (title, channel, date, duration). A stamp must name a video
 // the run holds, fall inside that video, and land on something said (a
 // transcript segment) or shown (a frame from `frames`), 5 s of slack either
-// way. The engine reads the citations; the verdict is this file's.
+// way. Words put in quotation marks must be the video's own, said around a stamp
+// the claim cites. The engine reads the citations; the verdict is this file's.
 
 const CLAIM_MIN_WORDS = 6;
+/** Fewer quoted words than this are a term or an irony, not a quotation. */
+const QUOTE_MIN_WORDS = 4;
 const SLACK_S = 5;
 
 const STAMP = /^V(\d+) ((?:\d+:)?\d{1,2}:\d{2})$/;
@@ -121,8 +124,19 @@ export function videosOf(dir: string, videos?: string[]): Map<string, CheckedVid
 
 export interface CheckProblem {
   line?: number;
-  /** `inert` and `meta-only` are notes: they do not fail the check. */
-  kind: "empty" | "uncited" | "unknown-video" | "unread-video" | "bad-stamp" | "past-end" | "no-segment" | "inert" | "meta-only";
+  /** `inert`, `meta-only` and `on-screen-quote` are notes: they do not fail the check. */
+  kind:
+    | "empty"
+    | "uncited"
+    | "unknown-video"
+    | "unread-video"
+    | "bad-stamp"
+    | "past-end"
+    | "no-segment"
+    | "misquoted"
+    | "inert"
+    | "meta-only"
+    | "on-screen-quote";
   message: string;
 }
 
@@ -134,7 +148,7 @@ export interface CheckReport {
 }
 
 /** Notes, not failures. */
-export const NOTE_KINDS: ReadonlySet<CheckProblem["kind"]> = new Set(["inert", "meta-only"]);
+export const NOTE_KINDS: ReadonlySet<CheckProblem["kind"]> = new Set(["inert", "meta-only", "on-screen-quote"]);
 
 const words = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 const SOURCES_HEADING = /^#{1,6}\s+(?:sources?|references?|citations?|liens?|références?|bibliograph\w*)\b/i;
@@ -209,6 +223,7 @@ export function checkAnswer(dir: string, rawAnswer: string, opts: { videos?: str
           });
       }
       for (const tok of tokens) problems.push(...judge(tok, videos, line));
+      problems.push(...judgeQuotes(text, tokens, videos, line));
     }
   }
   if (!claims) problems.push({ kind: "empty", message: "the answer makes no claim to check — nothing outside headings, code and a closing sources list" });
@@ -219,6 +234,83 @@ export function checkAnswer(dir: string, rawAnswer: string, opts: { videos?: str
 
   problems.sort((a, b) => (a.line ?? Number.MAX_SAFE_INTEGER) - (b.line ?? Number.MAX_SAFE_INTEGER));
   return { claims, citations: cited.size, videos: videos.size, problems };
+}
+
+const saidAt = (s: VideoSegment, t: number) => t >= Math.floor(s.start) - SLACK_S && t <= s.end + SLACK_S;
+const shownAt = (v: CheckedVideo, t: number) => (v.frames ?? []).some((f) => Math.abs(Math.floor(f) - t) <= SLACK_S);
+
+/** Words alone, so case, punctuation and the shape of an apostrophe never make a misquotation. */
+const bare = (t: string) =>
+  t
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/['’‘`]/g, "")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
+// "(Laughter)", "[Music]": a transcript's asides, which a quotation leaves out.
+const ASIDE = /\([^()]*\)|\[[^[\]]*\]/g;
+const QUOTED = /"([^"]+)"|“([^”]+)”|„([^“”]+)[“”]|«([^»]+)»/g;
+
+/** The segments the words run through, the first time they are said; none when they never are. */
+function segmentsSaying(v: CheckedVideo, words: string, t?: number): VideoSegment[] {
+  let text = " ";
+  const spans = (v.segments ?? []).map((seg) => {
+    const from = text.length;
+    const said = bare(seg.text.replace(ASIDE, " "));
+    if (said) text += `${said} `;
+    return { seg, from, to: text.length };
+  });
+  let first: VideoSegment[] = [];
+  for (let at = text.indexOf(` ${words} `); at >= 0; at = text.indexOf(` ${words} `, at + 1)) {
+    const over = spans.filter((s) => s.from < at + 1 + words.length && s.to > at + 1).map((s) => s.seg);
+    if (t === undefined || over.some((s) => saidAt(s, t))) return over;
+    if (!first.length) first = over;
+  }
+  return first;
+}
+
+/** What is wrong with the words a claim puts in quotation marks: never said, or said somewhere else. */
+function judgeQuotes(text: string, tokens: string[], videos: Map<string, CheckedVideo>, line: number | undefined): CheckProblem[] {
+  const cited = tokens.flatMap((tok) => {
+    const m = STAMP.exec(tok);
+    const v = m && videos.get(`V${m[1]}`);
+    const t = m && stampSeconds(m[2]!);
+    return v && !v.unread && typeof t === "number" ? [{ v, t }] : [];
+  });
+  if (!cited.length) return [];
+  const problems: CheckProblem[] = [];
+  for (const m of text.matchAll(QUOTED)) {
+    const quote = (m[1] ?? m[2] ?? m[3] ?? m[4])!.trim();
+    // What an ellipsis leaves out is not quoted: each side of it is looked for.
+    const parts = quote
+      .replace(ASIDE, "…")
+      .split(/…|\.{3}/)
+      .map(bare)
+      .filter(Boolean);
+    if (words(parts.join(" ")) < QUOTE_MIN_WORDS) continue;
+    // The title of the video, or of a chapter, is named in quotes, not quoted.
+    const titles = cited.flatMap(({ v }) => [v.meta?.title, ...(v.meta?.chapters ?? []).map((c) => c.title)]).map((t) => ` ${bare(t ?? "")} `);
+    if (titles.some((t) => t.includes(` ${parts.join(" ")} `))) continue;
+
+    const found = cited.map(({ v, t }) => ({ v, t, segments: parts.map((p) => segmentsSaying(v, p, t)) })).filter((f) => f.segments.every((s) => s.length));
+    if (found.some((f) => f.segments.some((over) => over.some((s) => saidAt(s, f.t))))) continue;
+    const short = quote.length > 70 ? `${quote.slice(0, 67)}…` : quote;
+    if (found.length)
+      problems.push({
+        line,
+        kind: "misquoted",
+        message: `"${short}" is said at [${found[0]!.v.label} ${formatStamp(found[0]!.segments[0]![0]!.start)}], not around the stamp cited`,
+      });
+    else if (cited.some(({ v, t }) => shownAt(v, t)))
+      problems.push({ line, kind: "on-screen-quote", message: `"${short}" is not in the transcript — fine only if it is read off the frame at that stamp` });
+    else
+      problems.push({
+        line,
+        kind: "misquoted",
+        message: `"${short}" is not what ${[...new Set(cited.map(({ v }) => v.label))].join(" or ")} says — quote its transcript word for word, or paraphrase without quotation marks (a translation is not a quote)`,
+      });
+  }
+  return problems;
 }
 
 /** What is wrong with one citation, if anything. */
@@ -238,8 +330,7 @@ function judge(tok: string, videos: Map<string, CheckedVideo>, line: number | un
   const duration = v.meta?.duration;
   if (duration !== undefined && t > duration + 1) return [{ line, kind: "past-end", message: `[${tok}] — ${label} is only ${formatStamp(duration)} long` }];
   // Slack from the stamp a reader sees: a segment starting at 27.1 s shows 00:27.
-  const said = (v.segments ?? []).some((s) => t >= Math.floor(s.start) - SLACK_S && t <= s.end + SLACK_S);
-  const shown = (v.frames ?? []).some((f) => Math.abs(Math.floor(f) - t) <= SLACK_S);
-  if (said || shown) return [];
+  const said = (v.segments ?? []).some((s) => saidAt(s, t));
+  if (said || shownAt(v, t)) return [];
   return [{ line, kind: "no-segment", message: `[${tok}] — nothing is said or shown in ${label} around ${stamp[2]} (±${SLACK_S} s)` }];
 }

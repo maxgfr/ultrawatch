@@ -121,6 +121,62 @@ describe("checkAnswer on a single video", () => {
   });
 });
 
+describe("quotations", () => {
+  const kinds = (answer: string, dir = TED) => {
+    const r = checkAnswer(dir, answer);
+    if ("error" in r) throw new Error(r.error);
+    return r.problems.map((p) => p.kind);
+  };
+
+  it("refuses words in quotes the video never says, at a stamp that is otherwise fine", () => {
+    const r = checkAnswer(TED, 'Robinson says "every school on this planet should be closed tomorrow" [V1 05:45].');
+    if ("error" in r) throw new Error(r.error);
+    expect(r.problems).toEqual([
+      {
+        line: 1,
+        kind: "misquoted",
+        message:
+          '"every school on this planet should be closed tomorrow" is not what V1 says — quote its transcript word for word, or paraphrase without quotation marks (a translation is not a quote)',
+      },
+    ]);
+  });
+
+  it("takes a quotation whatever its marks, case, punctuation, and elisions", () => {
+    for (const quote of [
+      "\"if you're not prepared to be wrong, you'll never come up with anything original\"",
+      "“If you’re not prepared to be wrong … anything original”",
+      "« if you're not prepared to be wrong [...] anything original »",
+      // Runs from one segment into the next.
+      "\"They're not frightened of being wrong. I don't mean to say that being wrong is the same thing\"",
+    ])
+      expect(kinds(`He puts it this way: ${quote} [V1 05:45].`), quote).toEqual([]);
+  });
+
+  it("names the stamp where the words are when the one cited is elsewhere", () => {
+    const r = checkAnswer(TED, "He says of children that \"if they don't know, they'll have a go\" [V1 02:16].");
+    if ("error" in r) throw new Error(r.error);
+    expect(r.problems.map((p) => [p.kind, p.message])).toEqual([
+      ["misquoted", "\"if they don't know, they'll have a go\" is said at [V1 05:35], not around the stamp cited"],
+    ]);
+  });
+
+  it("leaves short quotes, titles and uncited text alone", () => {
+    expect(kinds('He calls the whole system "a disaster zone" in front of everyone [V1 05:45].')).toEqual([]);
+    expect(kinds('The talk "Do schools kill creativity?" is about education and dance [V1 05:45].')).toEqual([]);
+    expect(kinds('The page says "one of the most watched talks ever" in its header [M].')).toEqual(["meta-only"]);
+  });
+
+  it("only notes a quotation that may be read off a kept frame", () => {
+    const root = mkdtempSync(join(tmpdir(), "ultrawatch-quote-"));
+    corpus(root);
+    writeFileSync(join(root, "aaaaaaaaaaa", "frames.json"), JSON.stringify([{ file: "f.jpg", time: 15.2, stamp: "00:15", kind: "scene", text: "" }]));
+    const r = checkAnswer(root, 'The slide on screen reads "three causes of trunk growth" [V1 00:15].');
+    if ("error" in r) throw new Error(r.error);
+    expect(r.problems.map((p) => [p.kind, NOTE_KINDS.has(p.kind)])).toEqual([["on-screen-quote", true]]);
+    rmSync(root, { recursive: true, force: true });
+  });
+});
+
 describe("what a claim, a citation and a source list are", () => {
   it("fails an answer that makes no claim, and a Sources heading exempts only a closing list", () => {
     for (const empty of ["", "# Just a title\n", "```\nall of it in code [V1 02:16]\n```\n"]) {

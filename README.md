@@ -50,7 +50,7 @@ works from text that carries a stamp on every paragraph.
 | **Read once, ask many times** | `<dir>/<id>/` holds `TRANSCRIPT.md`, `segments.json` and `meta.json`. A second question searches what is already there, with no YouTube call. |
 | **What is on screen** | A frame at every scene change and chapter start, near-duplicates dropped by dHash, capped by `--effort`, each paired with what was said around it (`FRAMES.md`). |
 | **Several videos** | A playlist or channel read as a corpus, `V1`…`Vn`, and searched as one. |
-| **A citation check** | `check` fails any claim without a stamp, any `V#` that is not there, and any stamp that is past the end of its video or lands where nothing is said. It reports line by line. |
+| **A citation check** | `check` fails any claim without a stamp, any `V#` that is not there, any stamp that is past the end of its video or lands where nothing is said, and any quotation the video does not say. It reports line by line. |
 | **Errors that say what to do** | Private, members-only, age-restricted, DRM-protected, removed, live, or refused by the site: each one comes back as a note, and `doctor` shows how old your yt-dlp is. |
 
 ## How it's used

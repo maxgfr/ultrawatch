@@ -38,7 +38,9 @@ fails when:
    videos fetched one by one), or was listed but never read;
 3. a stamp is past the end of its video;
 4. a stamp lands on nothing said or shown — no transcript segment and no kept frame within 5 s of
-   the stamp as a reader sees it.
+   the stamp as a reader sees it;
+5. four or more words in quotation marks are not in the transcript of a video the claim cites, or
+   are said away from the stamp (only noted when a kept frame is there: they may be on screen).
 
 Linked stamps (`[V1 00:30](…)`) and shorthand (`[V1 09:06, 09:15]`) are read as plain ones. A claim
 grounded only by `[M]` is noted; an answer with no claim fails.
@@ -57,4 +59,6 @@ the engine pin forward when — and only when — the whole gate stays green
 `pnpm eval` replays four frozen real videos (manual subtitles, French auto-captions, whisper, a
 code tutorial): each question must find its passage in the top 3, each gold answer must pass
 `check` and each bad one fail with the expected problems. `pnpm eval:network` reads the same videos
-again through yt-dlp; it runs weekly in CI, report-only.
+again through yt-dlp, and two off YouTube. It runs weekly in CI: red when a case fails twice while
+the site answers, or has gone unanswered for four runs in a row (`evals/canary.mjs`); a site that
+refuses the runner, as YouTube usually does, is a warning until then.

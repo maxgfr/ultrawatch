@@ -84,8 +84,8 @@ ultrawatch doctor [--json]
 - `check` — `<run>` is a video's directory (`<dir>/<id>`, cited as `V1`), a
   corpus directory, or a directory of videos fetched one by one with `--videos`
   naming V1, V2…; exits 1 with a line-by-line report on any uncited claim,
-  unknown `V#`, or stamp past the end or on nothing said or shown — and on an
-  answer with no claim at all.
+  unknown `V#`, or stamp past the end or on nothing said or shown, quotation the
+  video does not say — and on an answer with no claim at all.
 - `html` — one self-contained page to watch and understand the video: the
   player (the local file, YouTube's embed, or both with a switch) with speeds
   slider from 0.5× to 4× (YouTube stops at 2×); an overview with key figures, the
@@ -113,7 +113,7 @@ check failing), 2 the invocation was wrong.
    brief that carries every point below it, condensed into prose, then its
    points ([modes](references/modes.md)): bullets alone read as a heap, and
    the page folds them, so a teaser brief loses what they say.
-2. Cite the exact stamp from `TRANSCRIPT.md`, `search` or `FRAMES.md`. Verify the meaning yourself. The checker validates timing and references.
+2. Cite the exact stamp from `TRANSCRIPT.md`, `search` or `FRAMES.md`. Verify the meaning yourself. The checker validates timing, references and quotations, never the meaning.
 3. Quote sparingly and exactly; mark auto-caption or whisper transcripts.
 4. Write it to `<dir>/answer.md`, beside the runs; run
    `ultrawatch check <run> <dir>/answer.md`, fix, repeat until it passes.

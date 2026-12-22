@@ -42,7 +42,14 @@ points on one stamp is grounded on paper only.
 - a stamp is past the end of its video (`V1 is only 20:03 long`);
 - a stamp lands where nothing is said or shown (`nothing is said or shown in
   V1 around 00:05`) — a kept frame counts, once `frames` has run;
+- words in quotation marks (four or more) are not what the video says, or are
+  said somewhere else than around the stamp cited (`"…" is not what V1 says`,
+  `"…" is said at [V1 05:35]`) — case and punctuation aside, an ellipsis
+  standing for what is left out. Titles are exempt; a quote cited on a kept
+  frame is only noted, since it may be read off the screen;
 - the answer makes no claim at all.
+
+It does not judge meaning: a claim that misreads the passage it cites passes.
 
 Headings, code blocks and a `## Sources` or `## References` list **at the end**
 are not claims (a sources heading anywhere else sets nothing aside). A stamp

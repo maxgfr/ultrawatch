@@ -3888,10 +3888,10 @@ function detectBrowserBinary(opts = {}) {
   const home = opts.home ?? homedir();
   const explicit = opts.env ? opts.env("BROWSER_BIN") : env("BROWSER_BIN");
   if (explicit) {
-    const bare2 = !/[\\/]/.test(explicit);
+    const bare22 = !/[\\/]/.test(explicit);
     const win = platform === "win32";
     const names = win && !/\.[a-z0-9]+$/i.test(explicit) ? [explicit, `${explicit}.exe`] : [explicit];
-    const options = bare2 ? (sys.PATH ?? (win ? sys.Path : void 0) ?? "").split(win ? ";" : ":").filter(Boolean).flatMap((d) => names.map((n) => (win ? win32 : posix).join(d, n))) : [explicit];
+    const options = bare22 ? (sys.PATH ?? (win ? sys.Path : void 0) ?? "").split(win ? ";" : ":").filter(Boolean).flatMap((d) => names.map((n) => (win ? win32 : posix).join(d, n))) : [explicit];
     const found = options.find(exists);
     if (!found) throw new Error(`BROWSER_BIN points at "${explicit}", which is not an executable file`);
     return { kind: kindOf(found), path: found };
@@ -3961,9 +3961,9 @@ __export(discovery_exports, {
   parseCdpEndpoint: () => parseCdpEndpoint
 });
 function assertLoopback(host) {
-  const bare2 = host.replace(/^\[|\]$/g, "").toLowerCase();
-  if (!LOOPBACK.has(bare2)) throw new Error(`refusing non-loopback DevTools host "${host}" (only 127.0.0.1, ::1 and localhost are allowed)`);
-  return bare2;
+  const bare22 = host.replace(/^\[|\]$/g, "").toLowerCase();
+  if (!LOOPBACK.has(bare22)) throw new Error(`refusing non-loopback DevTools host "${host}" (only 127.0.0.1, ::1 and localhost are allowed)`);
+  return bare22;
 }
 function loopbackSocketUrl(wsUrl) {
   let url;
@@ -3997,8 +3997,8 @@ function checkPort(port, input) {
   return port;
 }
 function dialHost(host) {
-  const bare2 = assertLoopback(host);
-  return bare2 === "localhost" ? "127.0.0.1" : bare2;
+  const bare22 = assertLoopback(host);
+  return bare22 === "localhost" ? "127.0.0.1" : bare22;
 }
 async function http(method, port, host, path, timeoutMs = REQUEST_TIMEOUT_MS) {
   const { request } = await import("http");
@@ -9118,6 +9118,7 @@ configure({
 
 // src/check.ts
 var CLAIM_MIN_WORDS = 6;
+var QUOTE_MIN_WORDS = 4;
 var SLACK_S = 5;
 var STAMP2 = /^V(\d+) ((?:\d+:)?\d{1,2}:\d{2})$/;
 var META = /^(?:V(\d+) )?M$/;
@@ -9184,7 +9185,7 @@ function videosOf(dir, videos) {
   }
   return { error: `${dir} is neither a video run (meta.json, segments.json) nor a corpus (corpus.json)` };
 }
-var NOTE_KINDS = /* @__PURE__ */ new Set(["inert", "meta-only"]);
+var NOTE_KINDS = /* @__PURE__ */ new Set(["inert", "meta-only", "on-screen-quote"]);
 var words = (t) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 var SOURCES_HEADING = /^#{1,6}\s+(?:sources?|references?|citations?|liens?|références?|bibliograph\w*)\b/i;
 function closingSourcesMask(lines) {
@@ -9242,6 +9243,7 @@ function checkAnswer(dir, rawAnswer, opts = {}) {
           });
       }
       for (const tok of tokens) problems.push(...judge(tok, videos, line));
+      problems.push(...judgeQuotes(text, tokens, videos, line));
     }
   }
   if (!claims) problems.push({ kind: "empty", message: "the answer makes no claim to check \u2014 nothing outside headings, code and a closing sources list" });
@@ -9249,6 +9251,62 @@ function checkAnswer(dir, rawAnswer, opts = {}) {
   for (const tok of inertOnly) problems.push({ kind: "inert", message: `[${tok}] appears only in code or in a sources list, where it grounds no claim` });
   problems.sort((a, b) => (a.line ?? Number.MAX_SAFE_INTEGER) - (b.line ?? Number.MAX_SAFE_INTEGER));
   return { claims, citations: cited.size, videos: videos.size, problems };
+}
+var saidAt = (s, t) => t >= Math.floor(s.start) - SLACK_S && t <= s.end + SLACK_S;
+var shownAt = (v, t) => (v.frames ?? []).some((f) => Math.abs(Math.floor(f) - t) <= SLACK_S);
+var bare2 = (t) => t.normalize("NFKC").toLowerCase().replace(/['’‘`]/g, "").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+var ASIDE = /\([^()]*\)|\[[^[\]]*\]/g;
+var QUOTED = /"([^"]+)"|“([^”]+)”|„([^“”]+)[“”]|«([^»]+)»/g;
+function segmentsSaying(v, words3, t) {
+  let text = " ";
+  const spans = (v.segments ?? []).map((seg) => {
+    const from = text.length;
+    const said = bare2(seg.text.replace(ASIDE, " "));
+    if (said) text += `${said} `;
+    return { seg, from, to: text.length };
+  });
+  let first = [];
+  for (let at = text.indexOf(` ${words3} `); at >= 0; at = text.indexOf(` ${words3} `, at + 1)) {
+    const over = spans.filter((s) => s.from < at + 1 + words3.length && s.to > at + 1).map((s) => s.seg);
+    if (t === void 0 || over.some((s) => saidAt(s, t))) return over;
+    if (!first.length) first = over;
+  }
+  return first;
+}
+function judgeQuotes(text, tokens, videos, line) {
+  const cited = tokens.flatMap((tok) => {
+    const m = STAMP2.exec(tok);
+    const v = m && videos.get(`V${m[1]}`);
+    const t = m && stampSeconds(m[2]);
+    return v && !v.unread && typeof t === "number" ? [{ v, t }] : [];
+  });
+  if (!cited.length) return [];
+  const problems = [];
+  for (const m of text.matchAll(QUOTED)) {
+    const quote = (m[1] ?? m[2] ?? m[3] ?? m[4]).trim();
+    const parts = quote.replace(ASIDE, "\u2026").split(/…|\.{3}/).map(bare2).filter(Boolean);
+    if (words(parts.join(" ")) < QUOTE_MIN_WORDS) continue;
+    const titles = cited.flatMap(({ v }) => [v.meta?.title, ...(v.meta?.chapters ?? []).map((c) => c.title)]).map((t) => ` ${bare2(t ?? "")} `);
+    if (titles.some((t) => t.includes(` ${parts.join(" ")} `))) continue;
+    const found = cited.map(({ v, t }) => ({ v, t, segments: parts.map((p) => segmentsSaying(v, p, t)) })).filter((f) => f.segments.every((s) => s.length));
+    if (found.some((f) => f.segments.some((over) => over.some((s) => saidAt(s, f.t))))) continue;
+    const short = quote.length > 70 ? `${quote.slice(0, 67)}\u2026` : quote;
+    if (found.length)
+      problems.push({
+        line,
+        kind: "misquoted",
+        message: `"${short}" is said at [${found[0].v.label} ${formatStamp(found[0].segments[0][0].start)}], not around the stamp cited`
+      });
+    else if (cited.some(({ v, t }) => shownAt(v, t)))
+      problems.push({ line, kind: "on-screen-quote", message: `"${short}" is not in the transcript \u2014 fine only if it is read off the frame at that stamp` });
+    else
+      problems.push({
+        line,
+        kind: "misquoted",
+        message: `"${short}" is not what ${[...new Set(cited.map(({ v }) => v.label))].join(" or ")} says \u2014 quote its transcript word for word, or paraphrase without quotation marks (a translation is not a quote)`
+      });
+  }
+  return problems;
 }
 function judge(tok, videos, line) {
   const stamp = STAMP2.exec(tok);
@@ -9263,9 +9321,8 @@ function judge(tok, videos, line) {
   if (t === void 0) return [{ line, kind: "bad-stamp", message: `[${tok}] \u2014 ${stamp[2]} is not a time \u2014 seconds, and minutes past an hour, run to 59` }];
   const duration = v.meta?.duration;
   if (duration !== void 0 && t > duration + 1) return [{ line, kind: "past-end", message: `[${tok}] \u2014 ${label} is only ${formatStamp(duration)} long` }];
-  const said = (v.segments ?? []).some((s) => t >= Math.floor(s.start) - SLACK_S && t <= s.end + SLACK_S);
-  const shown = (v.frames ?? []).some((f) => Math.abs(Math.floor(f) - t) <= SLACK_S);
-  if (said || shown) return [];
+  const said = (v.segments ?? []).some((s) => saidAt(s, t));
+  if (said || shownAt(v, t)) return [];
   return [{ line, kind: "no-segment", message: `[${tok}] \u2014 nothing is said or shown in ${label} around ${stamp[2]} (\xB1${SLACK_S} s)` }];
 }
 
@@ -10182,7 +10239,8 @@ COMMANDS
   check    Check an answer against its run: every claim of six words or more
            cites [V# mm:ss] (or [M] for the header's facts), every V# exists
            and was read, every stamp falls inside the video and on something
-           said or shown (\xB15 s of a segment or a kept frame). <run> is a
+           said or shown (\xB15 s of a segment or a kept frame), and words in
+           quotation marks (four or more) are the video's own. <run> is a
            video's directory, a corpus, or a directory of videos fetched one
            by one with --videos naming V1, V2\u2026 in order. Exits 1 with a
            line-by-line report otherwise; an answer with no claim fails too.
