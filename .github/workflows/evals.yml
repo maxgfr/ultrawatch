@@ -1,19 +1,33 @@
 name: Evals (network)
 
-# The network suite reads the four eval videos again through yt-dlp — manual
-# subtitles, French auto-captions, a whisper transcription, a code tutorial —
-# and asks the same questions of the fresh runs. YouTube throttles and changes,
-# and datacenter addresses are often asked to sign in, so this is report-only:
-# it runs weekly and on dispatch to surface drift, and never gates a PR.
+# The network suite reads the eval videos again through yt-dlp — manual
+# subtitles, French auto-captions, a whisper transcription, a code tutorial, and
+# two off YouTube — and asks the same questions of the fresh runs. It depends on
+# sites that throttle and change, so it runs weekly and on demand and never
+# blocks a PR. The run is
+#
+#   red    when a case failed twice while the site answered (a video is gone, an
+#          extractor broke, the ranking regressed), or has gone without an answer
+#          for several runs in a row (evals/canary.mjs says how many);
+#   green  otherwise, with every case that got no answer named in the summary.
+#
+# YouTube refuses most datacenter addresses, GitHub's included: its cases are
+# often unanswered here. `pnpm run eval:network` from a home connection checks them.
+#
+# It used to be `continue-on-error`: green for months while it read 0 of 4 videos.
 on:
   schedule:
     - cron: "0 6 * * 1" # Mondays 06:00 UTC
   workflow_dispatch:
 
+permissions:
+  actions: read # the previous run's canary-state artifact
+  contents: read
+
 jobs:
   network-evals:
     runs-on: ubuntu-latest
-    continue-on-error: true
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -31,15 +45,35 @@ jobs:
       - name: Build the bundle
         run: pnpm run build
       - name: Doctor
-        run: node scripts/ultrawatch.mjs doctor || true
-      - name: Network evals (report-only)
+        run: node scripts/ultrawatch.mjs doctor
+      - name: Fetch what the previous run left
+        # How many runs in a row each case has gone unanswered. Best effort: with
+        # none, the count starts again.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run in $(gh run list --workflow evals.yml --branch main --status completed --limit 5 --json databaseId --jq '.[].databaseId'); do
+            if gh run download "$run" --name canary-state --dir "$RUNNER_TEMP/canary" 2>/dev/null; then echo "state from run $run"; exit 0; fi
+          done
+          echo "no previous state"
+      - name: Network evals
+        # pipefail, or the pipe hands back tee's exit code.
         run: |
           set -o pipefail
-          pnpm run eval:network 2>&1 | tee eval-network-report.txt
+          node evals/run.mjs --suite network --state "$RUNNER_TEMP/canary/state.json" 2>&1 | tee eval-network-report.txt
       - name: Publish the report to the run summary
         if: always()
         run: |
           { echo '```'; cat eval-network-report.txt 2>/dev/null || echo "no report produced"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the state for the next run
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: canary-state
+          path: ${{ runner.temp }}/canary/state.json
+          if-no-files-found: ignore
+          retention-days: 90
       - name: Upload the network report
         if: always()
         uses: actions/upload-artifact@v7

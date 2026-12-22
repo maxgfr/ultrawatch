@@ -1,0 +1,10 @@
+{
+  "url": "https://framatube.org/w/9c9de5e8-0a1e-484a-b099-e80766180a6d",
+  "kind": "local whisper, off YouTube (network only)",
+  "via": "whisper",
+  "engines": "whisper",
+  "questions": [
+    { "q": "open source video platform", "window": [0, 12] },
+    { "q": "without paying for more disk space", "window": [34, 50] }
+  ]
+}
