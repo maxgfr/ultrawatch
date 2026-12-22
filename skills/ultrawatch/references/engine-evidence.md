@@ -27,6 +27,8 @@ A rung is accepted only if its transcript holds at least 5 words a minute, so a
 music video's three captioned lines do not pass for a transcript. Rolling
 auto-captions are de-duplicated; a machine translation is never used, and a
 manual track in another language than the video's is marked as a translation.
+Dailymotion lists its automatic captions among the subtitles: treat a
+`manual-subs` transcript from there as automatic.
 
 ## Failure notes, and what to do
 
@@ -34,13 +36,17 @@ manual track in another language than the video's is marked as a translation.
 |---|---|
 | `install yt-dlp` | nothing works without it: `brew install yt-dlp` or `pipx install yt-dlp` |
 | `YouTube refused yt-dlp …` | a 403, "Sign in to confirm you're not a bot" or a PO-token error: update yt-dlp (`yt-dlp -U`; `doctor` flags a release older than 60 days), or set `ULTRAWATCH_YTDLP_ARGS="--cookies-from-browser firefox"` |
+| the same, for a video on another site | that site answered 403; Vimeo does for some addresses. Nothing to do with YouTube |
 | `age-restricted video` | needs a signed-in session: the same cookies variable |
-| `private video`, `members-only video`, `video removed`, `video unavailable` | not readable — tell the user |
+| `private video`, `members-only video`, `video removed`, `video unavailable` | not readable — tell the user. On a server or a VPN, `video unavailable` can also be YouTube refusing the address: say so if the video opens in a browser |
+| `a list of videos, not one` | a playlist or channel: `ultrawatch list "<url>"` |
 | `the site asks yt-dlp to log in` | a signed-in session: `ULTRAWATCH_YTDLP_ARGS="--cookies-from-browser firefox"` |
 | `the site serves this video under DRM` | subtitles still read; no frames, no whisper |
 | `no video at this URL` | the page holds no video yt-dlp can read |
 | `live stream in progress` / `not started yet` | read it once it has ended |
 | `no subtitles, and whisper needs uvx and ffmpeg` | install [uv](https://docs.astral.sh/uv/) and ffmpeg, or tell the user there is no transcript |
+| `no manual subtitles`, though the site shows captions | some sites (PeerTube, Loom, TikTok, Bilibili…) list them only when asked: set `ULTRAWATCH_YTDLP_ARGS="--write-subs"` for that one `fetch`, not for `frames` |
+| `whisper: … Build failures …` | no prebuilt audio library for your newest Python: `UV_PYTHON=3.12 ultrawatch fetch …` |
 | `transcript too sparse …` | music or a silent video: nothing is said to cite — tell the user |
 | `this run's whisper budget is spent` | raise `ULTRAWATCH_WHISPER_MAX`, or read fewer videos |
 

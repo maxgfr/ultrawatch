@@ -10242,6 +10242,13 @@ function citeLabels(root, videos) {
   const runs = listVideoRuns(root);
   return runs.length === 1 ? /* @__PURE__ */ new Map([[runs[0].meta.id, "V1"]]) : void 0;
 }
+function nothingFound(root, query) {
+  const alone = readVideoRun(root);
+  const metas = alone ? [alone.meta] : listVideoRuns(root).map((r) => r.meta);
+  if (!metas.length) return `nothing under ${root} matches "${query}" \u2014 \`ultrawatch fetch <url>\` reads a video first`;
+  const spoken = [...new Set(metas.map((m) => m.track ?? m.language).filter(Boolean))].join(", ");
+  return `nothing in the ${plural2(metas.length, "video")} read under ${root} matches "${query}" \u2014 search is by word: try the video's own words${spoken ? ` (${spoken})` : ""}, or read TRANSCRIPT.md; it may simply not say`;
+}
 function usage(msg) {
   return fail(msg, EXIT_USAGE);
 }
@@ -10286,7 +10293,7 @@ async function run(args) {
   ${h.text}
 
 `);
-    if (!hits.length) fail(`nothing under ${root} matches "${query}" \u2014 \`ultrawatch fetch <url>\` reads a video first`);
+    if (!hits.length) fail(nothingFound(root, query));
     return;
   }
   if (cmd === "frames") {

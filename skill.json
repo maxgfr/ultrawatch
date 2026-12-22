@@ -11,7 +11,8 @@
   "usageFloor": 38,
   "forks": {},
   "allowedForeignFlags": [
-    "cookies-from-browser"
+    "cookies-from-browser",
+    "write-subs"
   ],
   "repin": {
     "artifacts": [

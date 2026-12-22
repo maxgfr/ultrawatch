@@ -125,6 +125,20 @@ describe("fetch and search", () => {
     expect(await run(["search", "giraffes", "--out", dir])).toBe(1);
   });
 
+  it("does not send the agent back to fetch a video that is on disk and does not say it", async () => {
+    expect(await run(["search", "giraffes", "--out", dir])).toBe(1);
+    expect(stderr()).toContain("`ultrawatch fetch <url>` reads a video first");
+    err.length = 0;
+    setVideoDeps({ run: ytdlp, have: () => true });
+    await run(["fetch", "https://youtu.be/jNQXAC9IVRw", "--out", dir]);
+    for (const at of [dir, join(dir, "jNQXAC9IVRw")]) {
+      err.length = 0;
+      expect(await run(["search", "giraffes", "--out", at]), at).toBe(1);
+      expect(stderr(), at).toContain("nothing in the 1 video read under");
+      expect(stderr(), at).not.toContain("fetch");
+    }
+  });
+
   it("uses <tmp>/ultrawatch-<uid>/video when neither --out nor the variable says otherwise", async () => {
     delete process.env.ULTRAWATCH_VIDEO_DIR;
     setVideoDeps({ run: async () => ({ ok: false, status: 1, stdout: "", stderr: "ERROR: [youtube] x: Private video" }), have: () => true });

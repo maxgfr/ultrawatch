@@ -30,6 +30,7 @@ import {
   jsonLine,
   localFileOf,
   parseArgs,
+  readVideoRun,
   searchVideoRuns,
   VIDEO_TRANSCRIBERS,
   videoRoot,
@@ -158,6 +159,15 @@ function citeLabels(root: string, videos?: string[]): Map<string, string> | unde
   return runs.length === 1 ? new Map([[runs[0]!.meta.id, "V1"]]) : undefined;
 }
 
+/** Why a search came back empty: no video read yet, or videos that do not say it. */
+function nothingFound(root: string, query: string): string {
+  const alone = readVideoRun(root);
+  const metas = alone ? [alone.meta] : listVideoRuns(root).map((r) => r.meta);
+  if (!metas.length) return `nothing under ${root} matches "${query}" — \`ultrawatch fetch <url>\` reads a video first`;
+  const spoken = [...new Set(metas.map((m) => m.track ?? m.language).filter(Boolean))].join(", ");
+  return `nothing in the ${plural(metas.length, "video")} read under ${root} matches "${query}" — search is by word: try the video's own words${spoken ? ` (${spoken})` : ""}, or read TRANSCRIPT.md; it may simply not say`;
+}
+
 function usage(msg: string): never {
   return fail(msg, EXIT_USAGE);
 }
@@ -204,7 +214,7 @@ async function run(args: CommandArgs): Promise<void> {
     const hits = searchVideoRuns(root, query, { limit: argInt(args, "limit", { min: 1 }) ?? 10, labels: citeLabels(root, videoList(args)) });
     if (asJson) process.stdout.write(jsonLine({ dir: root, query, hits }));
     else for (const h of hits) process.stdout.write(`[${h.label} ${h.stamp}] ${h.title}${h.chapter ? ` — ${h.chapter}` : ""}\n  ${h.url}\n  ${h.text}\n\n`);
-    if (!hits.length) fail(`nothing under ${root} matches "${query}" — \`ultrawatch fetch <url>\` reads a video first`);
+    if (!hits.length) fail(nothingFound(root, query));
     return;
   }
 

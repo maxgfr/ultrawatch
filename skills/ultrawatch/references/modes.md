@@ -45,7 +45,9 @@ touches the site again.
 2. Read the top passages, then the paragraphs around them in `TRANSCRIPT.md`: a
    45-second passage can start mid-argument.
 3. Answer from what is said. If the video never answers the question, say so —
-   and say what it does say nearest to it.
+   and say what it does say nearest to it. A hit only shares words with the
+   question, and no hit at all is not proof either: reword once, or read the
+   transcript, before saying the video is silent.
 4. Search in the video's language: a French video searched in English finds
    only the words the two share.
 
