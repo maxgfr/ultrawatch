@@ -59,6 +59,30 @@ export function normalizeCitations(answer: string): string {
   });
 }
 
+/** The name of a run's directory, the one `--videos` and a corpus use: `vimeo-76979871`, where the site's own id is `76979871`. */
+export const runKey = (meta: VideoRunMeta): string => (meta as { key?: string }).key ?? meta.id;
+
+interface Corpus {
+  createdAt?: unknown;
+  videos?: { label?: unknown; id?: unknown; reason?: unknown }[];
+}
+
+/**
+ * The runs the last `list` of `dir` could not read, with the reason. An older
+ * transcript left by an earlier run proves nothing about what is there now;
+ * one read since that `list` (a `fetch` of that video) does.
+ */
+export function unreadInCorpus(dir: string): Map<string, string> {
+  const corpus = readJson<Corpus>(join(dir, "corpus.json"));
+  const out = new Map<string, string>();
+  for (const v of Array.isArray(corpus?.videos) ? corpus.videos : []) {
+    if (typeof v?.id !== "string" || typeof v.reason !== "string") continue;
+    const readAt = readJson<{ fetchedAt?: unknown }>(join(dir, v.id, "meta.json"))?.fetchedAt;
+    if (!(typeof readAt === "string" && typeof corpus!.createdAt === "string" && Date.parse(readAt) > Date.parse(corpus!.createdAt))) out.set(v.id, v.reason);
+  }
+  return out;
+}
+
 /** One video a run directory holds, under the label an answer cites it by. */
 export interface CheckedVideo {
   label: string;
@@ -97,17 +121,22 @@ function checked(label: string, dir: string): CheckedVideo {
  */
 export function videosOf(dir: string, videos?: string[]): Map<string, CheckedVideo> | { error: string } {
   const out = new Map<string, CheckedVideo>();
+  const gone = unreadInCorpus(dir);
+  const read = (label: string, id: string): CheckedVideo => {
+    const unread = gone.get(id);
+    return unread === undefined ? checked(label, join(dir, id)) : { label, unread };
+  };
   if (videos?.length) {
-    videos.forEach((id, i) => out.set(`V${i + 1}`, checked(`V${i + 1}`, join(dir, id))));
+    videos.forEach((id, i) => out.set(`V${i + 1}`, read(`V${i + 1}`, id)));
     return out;
   }
   if (readVideoRun(dir)) return new Map([["V1", checked("V1", dir)]]);
   if (existsSync(join(dir, "corpus.json"))) {
-    const corpus = readJson<{ videos?: { label?: unknown; id?: unknown; reason?: unknown }[] }>(join(dir, "corpus.json"));
+    const corpus = readJson<Corpus>(join(dir, "corpus.json"));
     if (!Array.isArray(corpus?.videos)) return { error: `${join(dir, "corpus.json")} is not a readable corpus — run \`ultrawatch list\` again` };
     for (const v of corpus.videos) {
       if (typeof v.label !== "string" || typeof v.id !== "string") continue;
-      const c = checked(v.label, join(dir, v.id));
+      const c = read(v.label, v.id);
       out.set(v.label, c.unread ? { label: v.label, unread: typeof v.reason === "string" ? v.reason : "not read" } : c);
     }
     return out;
@@ -116,7 +145,7 @@ export function videosOf(dir: string, videos?: string[]): Map<string, CheckedVid
   if (runs.length === 1) return new Map([["V1", checked("V1", runs[0]!.dir)]]);
   if (runs.length > 1) {
     return {
-      error: `${dir} holds ${runs.length} videos and no corpus — pass --videos <id,id,…> to say which is V1, V2… (${runs.map((r) => r.meta.id).join(", ")})`,
+      error: `${dir} holds ${runs.length} videos and no corpus — pass --videos <id,id,…> to say which is V1, V2… (${runs.map((r) => runKey(r.meta)).join(", ")})`,
     };
   }
   return { error: `${dir} is neither a video run (meta.json, segments.json) nor a corpus (corpus.json)` };
@@ -251,8 +280,12 @@ const bare = (t: string) =>
 const ASIDE = /\([^()]*\)|\[[^[\]]*\]/g;
 const QUOTED = /"([^"]+)"|“([^”]+)”|„([^“”]+)[“”]|«([^»]+)»/g;
 
-/** The segments the words run through, the first time they are said; none when they never are. */
-function segmentsSaying(v: CheckedVideo, words: string, t?: number): VideoSegment[] {
+/**
+ * The segments the pieces of a quotation run through, said in the order they
+ * are quoted: around `t` when they are said there, else the first time. None
+ * when they never are; `scattered` when each is said but never in that order.
+ */
+function saying(v: CheckedVideo, parts: string[], t: number): { segments: VideoSegment[]; near: boolean } | "scattered" | undefined {
   let text = " ";
   const spans = (v.segments ?? []).map((seg) => {
     const from = text.length;
@@ -260,13 +293,38 @@ function segmentsSaying(v: CheckedVideo, words: string, t?: number): VideoSegmen
     if (said) text += `${said} `;
     return { seg, from, to: text.length };
   });
-  let first: VideoSegment[] = [];
-  for (let at = text.indexOf(` ${words} `); at >= 0; at = text.indexOf(` ${words} `, at + 1)) {
-    const over = spans.filter((s) => s.from < at + 1 + words.length && s.to > at + 1).map((s) => s.seg);
-    if (t === undefined || over.some((s) => saidAt(s, t))) return over;
-    if (!first.length) first = over;
-  }
-  return first;
+  // Every place each piece is said, as [first character, the space after its last one].
+  const places = parts.map((p) => {
+    const at: [number, number][] = [];
+    for (let i = text.indexOf(` ${p} `); i >= 0; i = text.indexOf(` ${p} `, i + 1)) at.push([i + 1, i + 1 + p.length]);
+    return at;
+  });
+  if (places.some((p) => !p.length)) return undefined;
+  const over = ([from, to]: [number, number]) => spans.filter((s) => s.from < to && s.to > from).map((s) => s.seg);
+  const ordered = (i: number, at: [number, number]): boolean => {
+    let from = at[0];
+    for (let k = i - 1; k >= 0; k--) {
+      const before = places[k]!.filter(([, to]) => to < from).at(-1);
+      if (!before) return false;
+      from = before[0];
+    }
+    let to = at[1];
+    for (let k = i + 1; k < places.length; k++) {
+      const after = places[k]!.find(([start]) => start > to);
+      if (!after) return false;
+      to = after[1];
+    }
+    return true;
+  };
+  let first: VideoSegment[] | undefined;
+  for (const [i, at] of places.entries())
+    for (const place of at) {
+      if (!ordered(i, place)) continue;
+      const segments = over(place);
+      if (segments.some((s) => saidAt(s, t))) return { segments, near: true };
+      first ??= segments;
+    }
+  return first ? { segments: first, near: false } : "scattered";
 }
 
 /** What is wrong with the words a claim puts in quotation marks: never said, or said somewhere else. */
@@ -292,14 +350,21 @@ function judgeQuotes(text: string, tokens: string[], videos: Map<string, Checked
     const titles = cited.flatMap(({ v }) => [v.meta?.title, ...(v.meta?.chapters ?? []).map((c) => c.title)]).map((t) => ` ${bare(t ?? "")} `);
     if (titles.some((t) => t.includes(` ${parts.join(" ")} `))) continue;
 
-    const found = cited.map(({ v, t }) => ({ v, t, segments: parts.map((p) => segmentsSaying(v, p, t)) })).filter((f) => f.segments.every((s) => s.length));
-    if (found.some((f) => f.segments.some((over) => over.some((s) => saidAt(s, f.t))))) continue;
+    const heard = cited.map(({ v, t }) => ({ v, said: saying(v, parts, t) }));
+    const found = heard.flatMap(({ v, said }) => (said && said !== "scattered" ? [{ v, ...said }] : []));
+    if (found.some((f) => f.near)) continue;
     const short = quote.length > 70 ? `${quote.slice(0, 67)}…` : quote;
     if (found.length)
       problems.push({
         line,
         kind: "misquoted",
-        message: `"${short}" is said at [${found[0]!.v.label} ${formatStamp(found[0]!.segments[0]![0]!.start)}], not around the stamp cited`,
+        message: `"${short}" is said at [${found[0]!.v.label} ${formatStamp(found[0]!.segments[0]!.start)}], not around the stamp cited`,
+      });
+    else if (heard.some((h) => h.said === "scattered"))
+      problems.push({
+        line,
+        kind: "misquoted",
+        message: `"${short}" joins words the video does not say in that order — quote them in the order they are said, or separately`,
       });
     else if (cited.some(({ v, t }) => shownAt(v, t)))
       problems.push({ line, kind: "on-screen-quote", message: `"${short}" is not in the transcript — fine only if it is read off the frame at that stamp` });

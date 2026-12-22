@@ -35,12 +35,14 @@ fails when:
 
 1. a claim of six words or more carries no `[V# mm:ss]` or `[M]`;
 2. a `V#` is not in the run (a single video is `V1`; a corpus names its own; `--videos` orders
-   videos fetched one by one), or was listed but never read;
+   videos fetched one by one), or was listed but never read — by the last `list`: the transcript an
+   earlier one left does not count, unless the video was fetched by itself since;
 3. a stamp is past the end of its video;
 4. a stamp lands on nothing said or shown — no transcript segment and no kept frame within 5 s of
    the stamp as a reader sees it;
 5. four or more words in quotation marks are not in the transcript of a video the claim cites, or
-   are said away from the stamp (only noted when a kept frame is there: they may be on screen).
+   are said away from the stamp (only noted when a kept frame is there: they may be on screen), or
+   are joined by an ellipsis in another order than they were said.
 
 Linked stamps (`[V1 00:30](…)`) and shorthand (`[V1 09:06, 09:15]`) are read as plain ones. A claim
 grounded only by `[M]` is noted; an answer with no claim fails.

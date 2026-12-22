@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { checkAnswer, NOTE_KINDS } from "./check.js";
+import { checkAnswer, NOTE_KINDS, runKey, unreadInCorpus } from "./check.js";
 import {
   argBool,
   argInt,
@@ -36,10 +36,12 @@ import {
   videoRoot,
   whisperModel,
   UsageError,
+  writeFileAtomic,
   type VideoRunner,
   ytdlpVersionAge,
 } from "./engine.js";
-import { runHtml } from "./html.js";
+import { PAGE_MARK, runHtml, segmentsOf, type VideoRun } from "./html.js";
+import { redactUrls } from "./redact.js";
 import { pagesIn, serve } from "./serve.js";
 import { VERSION } from "./version.js";
 
@@ -82,12 +84,16 @@ COMMANDS
            5 s before to 10 s after. Needs ffmpeg. A run read from a local
            file takes its frames from that file, with no download.
   list     Read the first --limit videos (default 10) of a playlist or channel,
-           two at a time, and write CORPUS.md naming them V1…Vn.
+           two at a time, and write CORPUS.md naming them V1…Vn. --json
+           counts the ones not read (unread) and says ok: false when that is
+           all of them. A video this list could not read grounds no answer and
+           no search, even if an earlier list had read it.
   check    Check an answer against its run: every claim of six words or more
            cites [V# mm:ss] (or [M] for the header's facts), every V# exists
            and was read, every stamp falls inside the video and on something
            said or shown (±5 s of a segment or a kept frame), and words in
-           quotation marks (four or more) are the video's own. <run> is a
+           quotation marks (four or more) are the video's own, in the order
+           they were said when an ellipsis joins them. <run> is a
            video's directory, a corpus, or a directory of videos fetched one
            by one with --videos naming V1, V2… in order. Exits 1 with a
            line-by-line report otherwise; an answer with no claim fails too.
@@ -102,7 +108,8 @@ COMMANDS
            transcript, searchable, the passage being played marked. --frames
            adds the frames 'frames' kept. Nothing scrolls on its own: --follow
            starts with "follow playback" ticked. Written to --to, else
-           <id>/index.html. Opened from disk it fetches nothing; YouTube's
+           <id>/index.html; an existing file there is replaced only when it is
+           a page ultrawatch wrote. Opened from disk it fetches nothing; YouTube's
            player needs it served ('serve').
   serve    The pages in [dir] (default: here) over http://127.0.0.1:<port>,
            this machine only, read-only, until Ctrl-C. Needed for the YouTube
@@ -121,6 +128,9 @@ ENVIRONMENT
   ULTRAWATCH_YTDLP_ARGS     extra yt-dlp flags on every call: browser cookies, a proxy
   ULTRAWATCH_NO_WRITE       write nothing: fetch and html print, frames and list refuse
 
+The signature, token or password in a video's address is masked in everything
+printed and in the page. An option a command does not take is refused (exit 2).
+
 Nothing here needs an API key. yt-dlp is required; ffmpeg and uv (uvx) unlock
 frames and whisper.`;
 
@@ -128,13 +138,29 @@ export const VALUE_FLAGS = ["out", "lang", "limit", "effort", "videos", "summary
 export const BOOL_FLAGS = ["json", "refresh", "follow", "frames"];
 export const COMMANDS = ["fetch", "search", "frames", "list", "check", "html", "serve", "doctor"];
 
-const SPEC: CliSpec = { commands: COMMANDS, valueFlags: VALUE_FLAGS, boolFlags: BOOL_FLAGS };
+/** What each command reads: any other option is refused (exit 2) before anything runs, never ignored. */
+export const COMMAND_FLAGS: Record<string, string[]> = {
+  fetch: ["out", "lang", "refresh", "json"],
+  search: ["out", "limit", "videos", "json"],
+  frames: ["effort", "out", "lang", "json"],
+  list: ["limit", "out", "lang", "refresh", "json"],
+  check: ["videos", "json"],
+  html: ["summary", "to", "frames", "follow", "out", "lang", "json"],
+  serve: ["port"],
+  doctor: ["json"],
+};
+
+const SPEC: CliSpec = { commands: COMMANDS, valueFlags: VALUE_FLAGS, boolFlags: BOOL_FLAGS, commandFlags: COMMAND_FLAGS };
 const YTDLP_STALE_DAYS = 60;
 
+/** Everything printed goes through here or `fail`: no signed link or credential leaves with it. */
+const print = (text: string) => void process.stdout.write(redactUrls(text));
+
 function fail(msg: string, code = EXIT_FAILURE): never {
-  process.stderr.write(`ultrawatch: ${msg}\n`);
+  process.stderr.write(redactUrls(`ultrawatch: ${msg}\n`));
   process.exit(code);
 }
+
 /** `--videos a,b,c`: the ids a directory of separately fetched videos is cited by, V1 first. */
 function videoList(args: CommandArgs): string[] | undefined {
   const raw = argValue(args, "videos");
@@ -157,7 +183,7 @@ function citeLabels(root: string, videos?: string[]): Map<string, string> | unde
   if (videos) return new Map(videos.map((id, i) => [id, `V${i + 1}`]));
   if (existsSync(join(root, "corpus.json"))) return undefined;
   const runs = listVideoRuns(root);
-  return runs.length === 1 ? new Map([[runs[0]!.meta.id, "V1"]]) : undefined;
+  return runs.length === 1 ? new Map([[runKey(runs[0]!.meta), "V1"]]) : undefined;
 }
 
 /** Why a search came back empty: no video read yet, or videos that do not say it. */
@@ -173,6 +199,18 @@ function usage(msg: string): never {
   return fail(msg, EXIT_USAGE);
 }
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+/**
+ * Only a page ultrawatch wrote (or an empty file) is written over: `--to` may
+ * name the video itself, its summary, or anything else that has no copy.
+ */
+function assertOurPage(to: string): void {
+  const st = statSync(to, { throwIfNoEntry: false });
+  if (!st || (st.isFile() && !st.size) || (!st.isFile() && !st.isDirectory())) return;
+  if (st.isDirectory()) fail(`${to} is a directory — name the page: --to ${join(to, "page.html")}`);
+  if (!readFileSync(to).includes(PAGE_MARK))
+    fail(`${to} exists and is not a page ultrawatch wrote: nothing was changed — pick another --to, or remove it first`);
+}
 
 /** How many bare words each command takes. */
 function arity(args: CommandArgs): number {
@@ -193,18 +231,18 @@ async function run(args: CommandArgs): Promise<void> {
     const fetchOpts = { refresh: argBool(args, "refresh"), lang: argValue(args, "lang") };
     const r = isLocalVideo(url) ? await fetchLocalRun(url, root, fetchOpts) : await fetchVideoRun(url, root, fetchOpts);
     if (!r.ok) {
-      if (asJson) process.stdout.write(jsonLine(r));
+      if (asJson) print(jsonLine(r));
       fail(`no transcript for ${url}: ${r.reason}`);
     }
-    if (asJson) process.stdout.write(jsonLine({ ...r, title: r.meta.title, via: r.meta.via, duration: r.meta.duration }));
+    if (asJson) print(jsonLine({ ...r, title: r.meta.title, via: r.meta.via, duration: r.meta.duration }));
     // ULTRAWATCH_NO_WRITE: nothing was written, so the transcript is the answer.
-    else if (isNoWrite()) process.stdout.write(r.markdown ?? readFileSync(r.transcript, "utf8"));
+    else if (isNoWrite()) print(r.markdown ?? readFileSync(r.transcript, "utf8"));
     else {
       const m = r.meta;
       const facts = [m.channel, m.duration !== undefined ? formatStamp(m.duration) : undefined, m.via, plural(r.segments, "segment")]
         .filter(Boolean)
         .join(" · ");
-      process.stdout.write(`${r.transcript}\n  ${m.title} — ${facts}${r.reused ? " (already on disk)" : ""}\n`);
+      print(`${r.transcript}\n  ${m.title} — ${facts}${r.reused ? " (already on disk)" : ""}\n`);
     }
     return;
   }
@@ -212,9 +250,17 @@ async function run(args: CommandArgs): Promise<void> {
   if (cmd === "search") {
     const query = args.positional.join(" ").trim();
     if (!query) usage("usage: ultrawatch search <query> [--out <dir>] [--limit <n>] [--json]");
-    const hits = searchVideoRuns(root, query, { limit: argInt(args, "limit", { min: 1 }) ?? 10, labels: citeLabels(root, videoList(args)) });
-    if (asJson) process.stdout.write(jsonLine({ dir: root, query, hits }));
-    else for (const h of hits) process.stdout.write(`[${h.label} ${h.stamp}] ${h.title}${h.chapter ? ` — ${h.chapter}` : ""}\n  ${h.url}\n  ${h.text}\n\n`);
+    const limit = argInt(args, "limit", { min: 1 }) ?? 10;
+    // What the last `list` could not read is not evidence, even when an older transcript is still there.
+    const unread = unreadInCorpus(root);
+    const found = searchVideoRuns(root, query, { limit: unread.size ? Number.MAX_SAFE_INTEGER : limit, labels: citeLabels(root, videoList(args)) });
+    const hits = found.filter((h) => !unread.has(h.videoId)).slice(0, limit);
+    if (asJson) print(jsonLine({ dir: root, query, hits }));
+    else for (const h of hits) print(`[${h.label} ${h.stamp}] ${h.title}${h.chapter ? ` — ${h.chapter}` : ""}\n  ${h.url}\n  ${h.text}\n\n`);
+    if (!hits.length && found.length)
+      fail(
+        `only a video the last \`list\` could not read matches "${query}" (${[...new Set(found.map((h) => `${h.label}: ${unread.get(h.videoId)}`))].join("; ")})`,
+      );
     if (!hits.length) fail(nothingFound(root, query));
     return;
   }
@@ -240,12 +286,12 @@ async function run(args: CommandArgs): Promise<void> {
       ? await extractLocalFrames(runDir, localFile, { effort: effort as FrameEffort })
       : await extractFrames(runDir, { effort: effort as FrameEffort });
     if (!r.ok) {
-      if (asJson) process.stdout.write(jsonLine(r));
+      if (asJson) print(jsonLine(r));
       fail(r.reason);
     }
-    if (asJson) process.stdout.write(jsonLine(r));
+    if (asJson) print(jsonLine(r));
     else
-      process.stdout.write(
+      print(
         `${r.markdown}\n  ${plural(r.frames.length, "frame")} in ${r.dir} (${plural(r.candidates, "candidate")}, ${plural(r.duplicates, "near-duplicate")} dropped, effort ${r.effort})\n`,
       );
     return;
@@ -261,15 +307,18 @@ async function run(args: CommandArgs): Promise<void> {
       onVideo: (done, total, title) => process.stderr.write(`  [${done}/${total}] ${title}\n`),
     });
     if (!r.ok) {
-      if (asJson) process.stdout.write(jsonLine(r));
+      if (asJson) print(jsonLine(r));
       fail(r.reason);
     }
-    if (asJson) process.stdout.write(jsonLine(r));
+    // Read none: the report itself says so, not only the exit code. Read some: `unread` counts the rest.
+    const unread = r.videos.filter((v) => !v.dir).length;
+    const none = "none of the listed videos had a transcript";
+    if (asJson) print(jsonLine({ ...r, ...(unread === r.videos.length ? { ok: false, reason: none } : {}), unread }));
     else
-      process.stdout.write(
+      print(
         `${r.corpus}\n${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(12)}${v.title}` : `not read — ${v.reason}`}`).join("\n")}\n`,
       );
-    if (!r.videos.some((v) => v.dir)) fail("none of the listed videos had a transcript");
+    if (unread === r.videos.length) fail(none);
     return;
   }
 
@@ -286,12 +335,12 @@ async function run(args: CommandArgs): Promise<void> {
     const r = checkAnswer(resolve(dir), answer, { videos });
     if ("error" in r) fail(r.error);
     const failing = r.problems.filter((p) => !NOTE_KINDS.has(p.kind));
-    if (asJson) process.stdout.write(jsonLine({ ok: failing.length === 0, ...r }));
+    if (asJson) print(jsonLine({ ok: failing.length === 0, ...r }));
     else {
       const head = `${plural(r.claims, "claim")}, ${plural(r.citations, "citation")}, ${plural(r.videos, "video")}`;
-      if (!failing.length) process.stdout.write(`ultrawatch check: OK — ${head}\n`);
-      else process.stdout.write(`ultrawatch check: ${plural(failing.length, "problem")} in ${file} (${head})\n`);
-      for (const p of r.problems) process.stdout.write(`  ${p.line ? `line ${p.line}` : "note"}: ${p.message}\n`);
+      if (!failing.length) print(`ultrawatch check: OK — ${head}\n`);
+      else print(`ultrawatch check: ${plural(failing.length, "problem")} in ${file} (${head})\n`);
+      for (const p of r.problems) print(`  ${p.line ? `line ${p.line}` : "note"}: ${p.message}\n`);
     }
     if (failing.length) process.exit(EXIT_FAILURE);
     return;
@@ -300,16 +349,6 @@ async function run(args: CommandArgs): Promise<void> {
   if (cmd === "html") {
     const target = args.positional[0];
     if (!target) usage("usage: ultrawatch html <url|file|id|dir> [--summary <answer.md>] [--to <page.html>] [--frames] [--follow] [--out <dir>] [--json]");
-    let runDir: string;
-    if (isLocalVideo(target)) {
-      const r = await fetchLocalRun(target, root, { lang: argValue(args, "lang") });
-      if (!r.ok) fail(`no transcript for ${target}: ${r.reason}`);
-      runDir = r.dir;
-    } else if (/^https?:\/\//i.test(target)) {
-      const r = await fetchVideoRun(target, root, { lang: argValue(args, "lang") });
-      if (!r.ok) fail(`no transcript for ${target}: ${r.reason}`);
-      runDir = r.dir;
-    } else runDir = existsSync(join(root, target, "meta.json")) ? join(root, target) : resolve(target);
     const summaryFile = argValue(args, "summary");
     let summary: string | undefined;
     if (summaryFile !== undefined) {
@@ -319,19 +358,36 @@ async function run(args: CommandArgs): Promise<void> {
         fail(`cannot read ${summaryFile}`);
       }
     }
-    const to = resolve(argValue(args, "to") ?? join(runDir, "index.html"));
-    const r = runHtml(runDir, { summary, to, lang: argValue(args, "lang"), follow: argBool(args, "follow"), frames: argBool(args, "frames") });
+    const toFlag = argValue(args, "to");
+    if (toFlag !== undefined && !isNoWrite()) assertOurPage(resolve(toFlag));
+    let runDir: string;
+    let fresh: VideoRun | undefined;
+    if (isLocalVideo(target) || /^https?:\/\//i.test(target)) {
+      const read = isLocalVideo(target) ? fetchLocalRun : fetchVideoRun;
+      const r = await read(target, root, { lang: argValue(args, "lang") });
+      if (!r.ok) fail(`no transcript for ${target}: ${r.reason}`);
+      runDir = r.dir;
+      // ULTRAWATCH_NO_WRITE: a video read just now is not on disk, only in what fetch returned.
+      if (isNoWrite() && !r.reused) fresh = { meta: r.meta, segments: segmentsOf(r.markdown ?? "", r.meta.duration) };
+    } else runDir = existsSync(join(root, target, "meta.json")) ? join(root, target) : resolve(target);
+    const to = resolve(toFlag ?? join(runDir, "index.html"));
+    const opts = { summary, to, lang: argValue(args, "lang"), follow: argBool(args, "follow"), frames: argBool(args, "frames") };
+    const r = runHtml(runDir, opts, fresh);
     if ("error" in r) fail(r.error);
     if (isNoWrite()) {
-      process.stdout.write(r.html);
+      print(r.html);
       return;
     }
+    assertOurPage(to);
     try {
-      writeFileSync(to, r.html);
+      const old = statSync(to, { throwIfNoEntry: false });
+      // Written whole or not at all, in the file a link points to, with the permissions it had.
+      if (old && !old.isFile()) writeFileSync(to, r.html);
+      else writeFileAtomic(old ? realpathSync(to) : to, r.html, old ? old.mode & 0o777 : undefined);
     } catch (e) {
       fail(`cannot write ${to}: ${(e as Error).message}`);
     }
-    process.stdout.write(asJson ? jsonLine({ ok: true, dir: runDir, html: to }) : `${to}\n`);
+    print(asJson ? jsonLine({ ok: true, dir: runDir, html: to }) : `${to}\n`);
     return;
   }
 
@@ -345,19 +401,19 @@ async function run(args: CommandArgs): Promise<void> {
       return fail(`cannot serve ${dir} on port ${port}: ${(e as Error).message} — try --port <n>`);
     }
     const pages = pagesIn(dir);
-    process.stdout.write(`${url}  (${dir}, Ctrl-C to stop)\n${pages.map((p) => `  ${url}${p}`).join("\n")}${pages.length ? "\n" : ""}`);
+    print(`${url}  (${dir}, Ctrl-C to stop)\n${pages.map((p) => `  ${url}${p}`).join("\n")}${pages.length ? "\n" : ""}`);
     await new Promise(() => {});
     return;
   }
 
   if (cmd === "doctor") {
     const report = await doctorReport();
-    if (asJson) process.stdout.write(jsonLine(report));
+    if (asJson) print(jsonLine(report));
     else {
       const { ytdlp } = report;
       const found = "version" in ytdlp ? ytdlp : undefined;
       const age = found?.ageDays !== undefined ? ` (${found.ageDays} days old${found.stale ? " — update it: `yt-dlp -U`, or your package manager" : ""})` : "";
-      process.stdout.write(
+      print(
         [
           `ultrawatch ${VERSION} (webindex ${ENGINE_VERSION})`,
           `  yt-dlp      ${found ? `${found.version}${age}` : "not installed — required: https://github.com/yt-dlp/yt-dlp"}`,
@@ -405,11 +461,11 @@ export async function main(argv: string[]): Promise<void> {
     return usage((e as Error).message);
   }
   if (parsed.kind === "help") {
-    process.stdout.write(`${HELP}\n`);
+    print(`${HELP}\n`);
     return;
   }
   if (parsed.kind === "version") {
-    process.stdout.write(`${VERSION}\n`);
+    print(`${VERSION}\n`);
     return;
   }
   const args: CommandArgs = parsed;

@@ -10,6 +10,7 @@ import { pathToFileURL } from "node:url";
 import { formatStamp, readVideoRun, stampSeconds, type VideoSegment } from "./engine.js";
 import { OVERVIEW_CSS, OVERVIEW_SCRIPT, type OverviewLabels, overviewHtml } from "./overview.js";
 import { PLAYER_CSS, PLAYER_SCRIPT, type PlayerLabels, playerHtml } from "./player.js";
+import { redactUrls } from "./redact.js";
 
 interface Frame {
   file: string;
@@ -288,11 +289,23 @@ export interface HtmlOptions {
   lang?: string;
 }
 
-/** The page for one run directory, or a reason it cannot be made. */
-export function runHtml(runDir: string, opts: HtmlOptions): { html: string } | { error: string } {
-  const run = readVideoRun(runDir);
+/** In the head of every page: what tells a page of ours from any other file. */
+export const PAGE_MARK = '<meta name="generator" content="ultrawatch">';
+
+export type VideoRun = NonNullable<ReturnType<typeof readVideoRun>>;
+
+/** The segments of a TRANSCRIPT.md that was never written: a paragraph runs until the next one, to the second. */
+export function segmentsOf(markdown: string, duration?: number): VideoSegment[] {
+  const at = [...markdown.matchAll(/^\[((?:\d+:)?\d{2}:\d{2})\] (.*)$/gm)].map((m) => ({ start: stampSeconds(m[1]!) ?? 0, text: m[2]! }));
+  return at.map((s, i) => ({ ...s, end: at[i + 1]?.start ?? Math.max(s.start, duration ?? s.start) }));
+}
+
+/** The page for one run directory (or for `fresh`, a run nothing was written of), or a reason it cannot be made. */
+export function runHtml(runDir: string, opts: HtmlOptions, fresh?: VideoRun): { html: string } | { error: string } {
+  const run = fresh ?? readVideoRun(runDir);
   if (!run) return { error: `no video run in ${runDir} — fetch the video first` };
-  const meta = run.meta;
+  // The page is made to be shared: a signed link stays in the run.
+  const meta = { ...run.meta, webpageUrl: redactUrls(run.meta.webpageUrl) };
   const segments: VideoSegment[] = run.segments;
   const pageDir = dirname(opts.to);
   // Frames only on request: on a talking-head video they add nothing but weight.
@@ -302,7 +315,7 @@ export function runHtml(runDir: string, opts: HtmlOptions): { html: string } | {
   const L: Labels = lang === "fr" ? LABELS.fr : LABELS.en;
   const p = player(meta, pageDir, L);
   // The page's header already carries the title: a summary's leading `# Title` would repeat it.
-  const summary = opts.summary ? summaryToHtml(opts.summary.replace(/^\s*#\s[^\n]*\n/, ""), L) : undefined;
+  const summary = opts.summary ? summaryToHtml(redactUrls(opts.summary).replace(/^\s*#\s[^\n]*\n/, ""), L) : undefined;
 
   const overview = overviewHtml({ duration: meta.duration ?? Math.max(0, ...segments.map((s) => s.end)), segments, chapters, summary: opts.summary }, L);
 
@@ -361,7 +374,7 @@ export function runHtml(runDir: string, opts: HtmlOptions): { html: string } | {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="ultrawatch">
+${PAGE_MARK}
 <title>${esc(meta.title)}</title>
 <style>${CSS}${PLAYER_CSS}${OVERVIEW_CSS}</style>
 </head>

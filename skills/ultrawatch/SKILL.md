@@ -80,7 +80,8 @@ ultrawatch doctor [--json]
 - `frames` — a frame per scene change and chapter start, deduplicated, at most
   20/50/100; `FRAMES.md` pairs each with what was said around it. Needs ffmpeg.
 - `list` — the first `--limit` videos (default 10) of a playlist or channel as a
-  corpus, `CORPUS.md` naming them `V1`…`Vn`.
+  corpus, `CORPUS.md` naming them `V1`…`Vn`. A video it could not read grounds
+  nothing, even if an earlier `list` had read it: `fetch` it by itself, or say so.
 - `check` — `<run>` is a video's directory (`<dir>/<id>`, cited as `V1`), a
   corpus directory, or a directory of videos fetched one by one with `--videos`
   naming V1, V2…; exits 1 with a line-by-line report on any uncited claim,
@@ -98,7 +99,8 @@ ultrawatch doctor [--json]
   `frames` first). The page never scrolls on its own; `--follow` (only when
   the user asks) starts it with the transcript scrolling along. The parts
   are the video's chapters, else the summary's `##` sections that follow the
-  video in order. Write sections chronologically. Output goes to `--to` or `<dir>/<id>/index.html`.
+  video in order. Write sections chronologically. Output goes to `--to` or `<dir>/<id>/index.html`;
+  an existing file that is not a page ultrawatch wrote is never replaced (exit 1).
 - `serve` — the pages of a folder over `http://127.0.0.1`, this machine only.
   Opened from disk a page plays the local file; YouTube's player refuses a
   page opened from disk (error 153), so offer `serve` when the user wants it.

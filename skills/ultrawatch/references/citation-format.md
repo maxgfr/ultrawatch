@@ -38,14 +38,16 @@ points on one stamp is grounded on paper only.
 
 - a claim of six words or more carries no citation (`uncited claim`);
 - a `V#` is not in the run (`V2 is not in this run`), or was listed but never
-  read (`V3 was never read (private video)`);
+  read (`V3 was never read (private video)`) by the last `list`, whatever an
+  earlier one left on disk;
 - a stamp is past the end of its video (`V1 is only 20:03 long`);
 - a stamp lands where nothing is said or shown (`nothing is said or shown in
   V1 around 00:05`) — a kept frame counts, once `frames` has run;
 - words in quotation marks (four or more) are not what the video says, or are
   said somewhere else than around the stamp cited (`"…" is not what V1 says`,
   `"…" is said at [V1 05:35]`) — case and punctuation aside, an ellipsis
-  standing for what is left out. Titles are exempt; a quote cited on a kept
+  standing for what is left out: its parts must come in the order they were
+  said (`joins words the video does not say in that order`). Titles are exempt; a quote cited on a kept
   frame is only noted, since it may be read off the screen;
 - the answer makes no claim at all.
 

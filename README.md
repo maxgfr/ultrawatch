@@ -67,11 +67,16 @@ works from text that carries a stamp on every paragraph.
 | `ultrawatch fetch <url\|file>` | One video into `<dir>/<id>/`, reused on the next call (`--refresh` reads it again, `--lang` picks the subtitle language). A file already on disk is read in place: a sidecar `.vtt`, else local whisper. |
 | `ultrawatch search <query>` | The ~45 s passages that answer, each with its stamp, chapter and a link that opens the video there, labelled as you cite them (`--limit`, `--videos`). |
 | `ultrawatch frames <url\|id\|dir>` | The frames that matter, at most 20/50/100 (`--effort low\|med\|high`), aligned with the transcript. Needs ffmpeg. |
-| `ultrawatch list <playlist\|channel>` | The first `--limit` videos (default 10) read as a corpus, `CORPUS.md` naming them `V1`…`Vn`. |
+| `ultrawatch list <playlist\|channel>` | The first `--limit` videos (default 10) read as a corpus, `CORPUS.md` naming them `V1`…`Vn`. A video the last `list` could not read grounds no answer and no search, even if it was read before; exits 1 when none could be read. |
 | `ultrawatch check <run> <answer.md>` | Every claim cited, every stamp on something said or shown. Exits 1 with a report otherwise. `--videos <id,id,…>` numbers videos fetched one by one. |
-| `ultrawatch html <url\|file\|id\|dir>` | One self-contained page to watch and understand the video: the player (local file and/or YouTube, speed slider 0.5×–4×), an overview (key figures, the outline as a timeline, the length of each part, the speech rate), `--summary` section by section (each "In short" shown, its points folded), every `[V1 mm:ss]` seeking the player, the chapters, and the transcript, searchable, the passage being played marked; frames only with `--frames`; nothing scrolls on its own (`--follow` turns that on, `--to` sets where). |
+| `ultrawatch html <url\|file\|id\|dir>` | One self-contained page to watch and understand the video: the player (local file and/or YouTube, speed slider 0.5×–4×), an overview (key figures, the outline as a timeline, the length of each part, the speech rate), `--summary` section by section (each "In short" shown, its points folded), every `[V1 mm:ss]` seeking the player, the chapters, and the transcript, searchable, the passage being played marked; frames only with `--frames`; nothing scrolls on its own (`--follow` turns that on, `--to` sets where; an existing file is replaced only when it is a page ultrawatch wrote). |
 | `ultrawatch serve [dir]` | The pages over `http://127.0.0.1`, this machine only: YouTube's player refuses a page opened from disk (`--port` sets the port). |
 | `ultrawatch doctor` | yt-dlp and its age, ffmpeg, uvx, the whisper model, the rungs, the run directory. |
+
+An option a command does not take is refused (exit 2) before anything is read.
+A signature, token or password in a video's address is masked in everything
+`ultrawatch` prints and in the `html` page; the run directory itself keeps the
+address as it was given, so do not share a run read from a signed link.
 
 `fetch`, `search`, `frames` and `list` take `--out <dir>` (the default is
 `ULTRAWATCH_VIDEO_DIR`, else `<tmp>/ultrawatch-<uid>/video`); every command takes
@@ -87,7 +92,7 @@ works from text that carries a stamp on every paragraph.
 | `ULTRAWATCH_VIDEO_ENGINES` | the transcript rungs, in order: `manual-subs,auto-subs,whisper`, or `none` |
 | `ULTRAWATCH_WHISPER_MODEL`, `ULTRAWATCH_WHISPER_MAX`, `ULTRAWATCH_WHISPER_TIMEOUT_MS` | whisper's model (`small`), videos per process (3), one video's budget (30 min) |
 | `ULTRAWATCH_YTDLP_ARGS` | extra yt-dlp flags on every call, such as browser cookies when a site asks you to sign in, or a proxy |
-| `ULTRAWATCH_NO_WRITE` | write nothing: `fetch` prints the transcript |
+| `ULTRAWATCH_NO_WRITE` | write nothing: `fetch` prints the transcript, `html` the page; `frames` and `list` refuse |
 
 ## Security
 

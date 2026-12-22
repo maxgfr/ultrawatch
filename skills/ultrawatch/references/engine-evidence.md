@@ -60,7 +60,7 @@ Dailymotion lists its automatic captions among the subtitles: treat a
 | `ULTRAWATCH_WHISPER_MAX` | videos one process may transcribe locally (default 3) |
 | `ULTRAWATCH_WHISPER_TIMEOUT_MS` | one video's whisper budget, download included (default 1800000) |
 | `ULTRAWATCH_YTDLP_ARGS` | extra yt-dlp flags on every call, split on whitespace |
-| `ULTRAWATCH_NO_WRITE` | write nothing: `fetch` prints the transcript; `frames` and `list` refuse |
+| `ULTRAWATCH_NO_WRITE` | write nothing: `fetch` prints the transcript, `html` the page; `frames` and `list` refuse |
 
 ## Limits
 

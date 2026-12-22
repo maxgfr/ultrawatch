@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // src/cli.ts
-import { existsSync as existsSync10, readFileSync as readFileSync11, realpathSync as realpathSync2, writeFileSync } from "fs";
+import { existsSync as existsSync10, readFileSync as readFileSync11, realpathSync as realpathSync2, statSync as statSync8, writeFileSync } from "fs";
 import { join as join15, resolve as resolve6 } from "path";
 import { pathToFileURL as pathToFileURL3 } from "url";
 
@@ -6178,12 +6178,12 @@ var init_markdown2 = __esm({
       /** An emphasis just written that ends in punctuation, whose closing marker a letter pushed next would spoil. */
       flanked;
       text(raw) {
-        const decoded = decodeEntities(raw.includes("<") ? raw.replace(LOOSE_TAG_RE, " ") : raw).replace(HTML_SPACE, " ");
-        if (!decoded) return;
-        const core = decoded.trim();
-        if (decoded[0] === " ") this.space();
-        if (core) this.push(this.inCode() ? core : escapeText(core, { before: this.joinsBefore(decoded[0] !== " "), after: decoded[decoded.length - 1] !== " " }));
-        if (core && decoded[decoded.length - 1] === " ") this.space();
+        const decoded2 = decodeEntities(raw.includes("<") ? raw.replace(LOOSE_TAG_RE, " ") : raw).replace(HTML_SPACE, " ");
+        if (!decoded2) return;
+        const core = decoded2.trim();
+        if (decoded2[0] === " ") this.space();
+        if (core) this.push(this.inCode() ? core : escapeText(core, { before: this.joinsBefore(decoded2[0] !== " "), after: decoded2[decoded2.length - 1] !== " " }));
+        if (core && decoded2[decoded2.length - 1] === " ") this.space();
       }
       space() {
         if (this.parts.length) this.pendingSpace = true;
@@ -9184,6 +9184,17 @@ function normalizeCitations(answer) {
     return link !== void 0 || out.join("; ") !== inner ? `[${out.join("; ")}]` : whole;
   });
 }
+var runKey = (meta) => meta.key ?? meta.id;
+function unreadInCorpus(dir) {
+  const corpus = readJson3(join2(dir, "corpus.json"));
+  const out = /* @__PURE__ */ new Map();
+  for (const v of Array.isArray(corpus?.videos) ? corpus.videos : []) {
+    if (typeof v?.id !== "string" || typeof v.reason !== "string") continue;
+    const readAt = readJson3(join2(dir, v.id, "meta.json"))?.fetchedAt;
+    if (!(typeof readAt === "string" && typeof corpus.createdAt === "string" && Date.parse(readAt) > Date.parse(corpus.createdAt))) out.set(v.id, v.reason);
+  }
+  return out;
+}
 var readJson3 = (path) => {
   try {
     return JSON.parse(readFileSync2(path, "utf8"));
@@ -9204,8 +9215,13 @@ function checked(label, dir) {
 }
 function videosOf(dir, videos) {
   const out = /* @__PURE__ */ new Map();
+  const gone = unreadInCorpus(dir);
+  const read2 = (label, id) => {
+    const unread = gone.get(id);
+    return unread === void 0 ? checked(label, join2(dir, id)) : { label, unread };
+  };
   if (videos?.length) {
-    videos.forEach((id, i) => out.set(`V${i + 1}`, checked(`V${i + 1}`, join2(dir, id))));
+    videos.forEach((id, i) => out.set(`V${i + 1}`, read2(`V${i + 1}`, id)));
     return out;
   }
   if (readVideoRun(dir)) return /* @__PURE__ */ new Map([["V1", checked("V1", dir)]]);
@@ -9214,7 +9230,7 @@ function videosOf(dir, videos) {
     if (!Array.isArray(corpus?.videos)) return { error: `${join2(dir, "corpus.json")} is not a readable corpus \u2014 run \`ultrawatch list\` again` };
     for (const v of corpus.videos) {
       if (typeof v.label !== "string" || typeof v.id !== "string") continue;
-      const c = checked(v.label, join2(dir, v.id));
+      const c = read2(v.label, v.id);
       out.set(v.label, c.unread ? { label: v.label, unread: typeof v.reason === "string" ? v.reason : "not read" } : c);
     }
     return out;
@@ -9223,7 +9239,7 @@ function videosOf(dir, videos) {
   if (runs.length === 1) return /* @__PURE__ */ new Map([["V1", checked("V1", runs[0].dir)]]);
   if (runs.length > 1) {
     return {
-      error: `${dir} holds ${runs.length} videos and no corpus \u2014 pass --videos <id,id,\u2026> to say which is V1, V2\u2026 (${runs.map((r) => r.meta.id).join(", ")})`
+      error: `${dir} holds ${runs.length} videos and no corpus \u2014 pass --videos <id,id,\u2026> to say which is V1, V2\u2026 (${runs.map((r) => runKey(r.meta)).join(", ")})`
     };
   }
   return { error: `${dir} is neither a video run (meta.json, segments.json) nor a corpus (corpus.json)` };
@@ -9300,7 +9316,7 @@ var shownAt = (v, t) => (v.frames ?? []).some((f) => Math.abs(Math.floor(f) - t)
 var bare2 = (t) => t.normalize("NFKC").toLowerCase().replace(/['’‘`]/g, "").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 var ASIDE = /\([^()]*\)|\[[^[\]]*\]/g;
 var QUOTED = /"([^"]+)"|“([^”]+)”|„([^“”]+)[“”]|«([^»]+)»/g;
-function segmentsSaying(v, words3, t) {
+function saying(v, parts, t) {
   let text = " ";
   const spans = (v.segments ?? []).map((seg) => {
     const from = text.length;
@@ -9308,13 +9324,37 @@ function segmentsSaying(v, words3, t) {
     if (said) text += `${said} `;
     return { seg, from, to: text.length };
   });
-  let first = [];
-  for (let at = text.indexOf(` ${words3} `); at >= 0; at = text.indexOf(` ${words3} `, at + 1)) {
-    const over = spans.filter((s) => s.from < at + 1 + words3.length && s.to > at + 1).map((s) => s.seg);
-    if (t === void 0 || over.some((s) => saidAt(s, t))) return over;
-    if (!first.length) first = over;
-  }
-  return first;
+  const places = parts.map((p) => {
+    const at = [];
+    for (let i = text.indexOf(` ${p} `); i >= 0; i = text.indexOf(` ${p} `, i + 1)) at.push([i + 1, i + 1 + p.length]);
+    return at;
+  });
+  if (places.some((p) => !p.length)) return void 0;
+  const over = ([from, to]) => spans.filter((s) => s.from < to && s.to > from).map((s) => s.seg);
+  const ordered = (i, at) => {
+    let from = at[0];
+    for (let k = i - 1; k >= 0; k--) {
+      const before = places[k].filter(([, to2]) => to2 < from).at(-1);
+      if (!before) return false;
+      from = before[0];
+    }
+    let to = at[1];
+    for (let k = i + 1; k < places.length; k++) {
+      const after = places[k].find(([start]) => start > to);
+      if (!after) return false;
+      to = after[1];
+    }
+    return true;
+  };
+  let first;
+  for (const [i, at] of places.entries())
+    for (const place of at) {
+      if (!ordered(i, place)) continue;
+      const segments = over(place);
+      if (segments.some((s) => saidAt(s, t))) return { segments, near: true };
+      first ??= segments;
+    }
+  return first ? { segments: first, near: false } : "scattered";
 }
 function judgeQuotes(text, tokens, videos, line) {
   const cited = tokens.flatMap((tok) => {
@@ -9331,14 +9371,21 @@ function judgeQuotes(text, tokens, videos, line) {
     if (words(parts.join(" ")) < QUOTE_MIN_WORDS) continue;
     const titles = cited.flatMap(({ v }) => [v.meta?.title, ...(v.meta?.chapters ?? []).map((c) => c.title)]).map((t) => ` ${bare2(t ?? "")} `);
     if (titles.some((t) => t.includes(` ${parts.join(" ")} `))) continue;
-    const found = cited.map(({ v, t }) => ({ v, t, segments: parts.map((p) => segmentsSaying(v, p, t)) })).filter((f) => f.segments.every((s) => s.length));
-    if (found.some((f) => f.segments.some((over) => over.some((s) => saidAt(s, f.t))))) continue;
+    const heard = cited.map(({ v, t }) => ({ v, said: saying(v, parts, t) }));
+    const found = heard.flatMap(({ v, said }) => said && said !== "scattered" ? [{ v, ...said }] : []);
+    if (found.some((f) => f.near)) continue;
     const short = quote.length > 70 ? `${quote.slice(0, 67)}\u2026` : quote;
     if (found.length)
       problems.push({
         line,
         kind: "misquoted",
-        message: `"${short}" is said at [${found[0].v.label} ${formatStamp(found[0].segments[0][0].start)}], not around the stamp cited`
+        message: `"${short}" is said at [${found[0].v.label} ${formatStamp(found[0].segments[0].start)}], not around the stamp cited`
+      });
+    else if (heard.some((h) => h.said === "scattered"))
+      problems.push({
+        line,
+        kind: "misquoted",
+        message: `"${short}" joins words the video does not say in that order \u2014 quote them in the order they are said, or separately`
       });
     else if (cited.some(({ v, t }) => shownAt(v, t)))
       problems.push({ line, kind: "on-screen-quote", message: `"${short}" is not in the transcript \u2014 fine only if it is read off the frame at that stamp` });
@@ -9719,6 +9766,24 @@ paint();
 window.uwPlayer = { seek, time };
 })();`;
 
+// src/redact.ts
+var URLS = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>`\\]+/gi;
+var PARAM = /([?&#;])([^=&#;?\s]+)=([^&#;\s)\]]+)/g;
+var SECRET = /^x-(?:amz|goog|ms|oss|cos)-|(?:^|[-_.])(?:sig|sign|signature|hmac|token|auth|authorization|key|secret|password|passwd|pwd|pass|jwt|session|sid|credentials?|policy|ticket|hdn\w*)(?:$|[-_.])|(?:token|secret|signature|password|apikey|accesskey|keyid|sessionid|authkey)$/i;
+var decoded = (s) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+function redactUrls(text) {
+  return text.replace(
+    URLS,
+    (url) => url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, "$1").replace(PARAM, (whole, lead, name) => SECRET.test(decoded(name)) ? `${lead}${name}=REDACTED` : whole)
+  );
+}
+
 // src/html.ts
 var LABELS = {
   en: {
@@ -9939,10 +10004,15 @@ function player(meta, pageDir, L) {
   const youtubeId = /[?&]v=([A-Za-z0-9_-]{11})/.exec(meta.webpageUrl)?.[1];
   return playerHtml({ file: file && href(file, pageDir), youtubeId, pageUrl: meta.webpageUrl }, L);
 }
-function runHtml(runDir, opts) {
-  const run2 = readVideoRun(runDir);
+var PAGE_MARK = '<meta name="generator" content="ultrawatch">';
+function segmentsOf(markdown, duration) {
+  const at = [...markdown.matchAll(/^\[((?:\d+:)?\d{2}:\d{2})\] (.*)$/gm)].map((m) => ({ start: stampSeconds(m[1]) ?? 0, text: m[2] }));
+  return at.map((s, i) => ({ ...s, end: at[i + 1]?.start ?? Math.max(s.start, duration ?? s.start) }));
+}
+function runHtml(runDir, opts, fresh) {
+  const run2 = fresh ?? readVideoRun(runDir);
   if (!run2) return { error: `no video run in ${runDir} \u2014 fetch the video first` };
-  const meta = run2.meta;
+  const meta = { ...run2.meta, webpageUrl: redactUrls(run2.meta.webpageUrl) };
   const segments = run2.segments;
   const pageDir = dirname3(opts.to);
   const frames = opts.frames ? readFrames(runDir) : [];
@@ -9950,7 +10020,7 @@ function runHtml(runDir, opts) {
   const lang = (opts.lang ?? meta.lang ?? meta.language ?? "en").toLowerCase().split(/[-_]/)[0];
   const L = lang === "fr" ? LABELS.fr : LABELS.en;
   const p = player(meta, pageDir, L);
-  const summary = opts.summary ? summaryToHtml(opts.summary.replace(/^\s*#\s[^\n]*\n/, ""), L) : void 0;
+  const summary = opts.summary ? summaryToHtml(redactUrls(opts.summary).replace(/^\s*#\s[^\n]*\n/, ""), L) : void 0;
   const overview = overviewHtml({ duration: meta.duration ?? Math.max(0, ...segments.map((s) => s.end)), segments, chapters, summary: opts.summary }, L);
   const facts = [
     meta.channel,
@@ -9989,7 +10059,7 @@ function runHtml(runDir, opts) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="ultrawatch">
+${PAGE_MARK}
 <title>${esc3(meta.title)}</title>
 <style>${CSS}${PLAYER_CSS}${OVERVIEW_CSS}</style>
 </head>
@@ -10278,12 +10348,16 @@ COMMANDS
            5 s before to 10 s after. Needs ffmpeg. A run read from a local
            file takes its frames from that file, with no download.
   list     Read the first --limit videos (default 10) of a playlist or channel,
-           two at a time, and write CORPUS.md naming them V1\u2026Vn.
+           two at a time, and write CORPUS.md naming them V1\u2026Vn. --json
+           counts the ones not read (unread) and says ok: false when that is
+           all of them. A video this list could not read grounds no answer and
+           no search, even if an earlier list had read it.
   check    Check an answer against its run: every claim of six words or more
            cites [V# mm:ss] (or [M] for the header's facts), every V# exists
            and was read, every stamp falls inside the video and on something
            said or shown (\xB15 s of a segment or a kept frame), and words in
-           quotation marks (four or more) are the video's own. <run> is a
+           quotation marks (four or more) are the video's own, in the order
+           they were said when an ellipsis joins them. <run> is a
            video's directory, a corpus, or a directory of videos fetched one
            by one with --videos naming V1, V2\u2026 in order. Exits 1 with a
            line-by-line report otherwise; an answer with no claim fails too.
@@ -10298,7 +10372,8 @@ COMMANDS
            transcript, searchable, the passage being played marked. --frames
            adds the frames 'frames' kept. Nothing scrolls on its own: --follow
            starts with "follow playback" ticked. Written to --to, else
-           <id>/index.html. Opened from disk it fetches nothing; YouTube's
+           <id>/index.html; an existing file there is replaced only when it is
+           a page ultrawatch wrote. Opened from disk it fetches nothing; YouTube's
            player needs it served ('serve').
   serve    The pages in [dir] (default: here) over http://127.0.0.1:<port>,
            this machine only, read-only, until Ctrl-C. Needed for the YouTube
@@ -10317,16 +10392,30 @@ ENVIRONMENT
   ULTRAWATCH_YTDLP_ARGS     extra yt-dlp flags on every call: browser cookies, a proxy
   ULTRAWATCH_NO_WRITE       write nothing: fetch and html print, frames and list refuse
 
+The signature, token or password in a video's address is masked in everything
+printed and in the page. An option a command does not take is refused (exit 2).
+
 Nothing here needs an API key. yt-dlp is required; ffmpeg and uv (uvx) unlock
 frames and whisper.`;
 var VALUE_FLAGS = ["out", "lang", "limit", "effort", "videos", "summary", "to", "port"];
 var BOOL_FLAGS = ["json", "refresh", "follow", "frames"];
 var COMMANDS = ["fetch", "search", "frames", "list", "check", "html", "serve", "doctor"];
-var SPEC = { commands: COMMANDS, valueFlags: VALUE_FLAGS, boolFlags: BOOL_FLAGS };
+var COMMAND_FLAGS = {
+  fetch: ["out", "lang", "refresh", "json"],
+  search: ["out", "limit", "videos", "json"],
+  frames: ["effort", "out", "lang", "json"],
+  list: ["limit", "out", "lang", "refresh", "json"],
+  check: ["videos", "json"],
+  html: ["summary", "to", "frames", "follow", "out", "lang", "json"],
+  serve: ["port"],
+  doctor: ["json"]
+};
+var SPEC = { commands: COMMANDS, valueFlags: VALUE_FLAGS, boolFlags: BOOL_FLAGS, commandFlags: COMMAND_FLAGS };
 var YTDLP_STALE_DAYS = 60;
+var print = (text) => void process.stdout.write(redactUrls(text));
 function fail(msg, code = EXIT_FAILURE) {
-  process.stderr.write(`ultrawatch: ${msg}
-`);
+  process.stderr.write(redactUrls(`ultrawatch: ${msg}
+`));
   process.exit(code);
 }
 function videoList(args) {
@@ -10341,7 +10430,7 @@ function citeLabels(root, videos) {
   if (videos) return new Map(videos.map((id, i) => [id, `V${i + 1}`]));
   if (existsSync10(join15(root, "corpus.json"))) return void 0;
   const runs = listVideoRuns(root);
-  return runs.length === 1 ? /* @__PURE__ */ new Map([[runs[0].meta.id, "V1"]]) : void 0;
+  return runs.length === 1 ? /* @__PURE__ */ new Map([[runKey(runs[0].meta), "V1"]]) : void 0;
 }
 function nothingFound(root, query) {
   const alone = readVideoRun(root);
@@ -10354,6 +10443,13 @@ function usage(msg) {
   return fail(msg, EXIT_USAGE);
 }
 var plural2 = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function assertOurPage(to) {
+  const st = statSync8(to, { throwIfNoEntry: false });
+  if (!st || st.isFile() && !st.size || !st.isFile() && !st.isDirectory()) return;
+  if (st.isDirectory()) fail(`${to} is a directory \u2014 name the page: --to ${join15(to, "page.html")}`);
+  if (!readFileSync11(to).includes(PAGE_MARK))
+    fail(`${to} exists and is not a page ultrawatch wrote: nothing was changed \u2014 pick another --to, or remove it first`);
+}
 function arity(args) {
   if (args.command === "search") return Number.POSITIVE_INFINITY;
   if (args.command === "check") return 2;
@@ -10370,15 +10466,15 @@ async function run(args) {
     const fetchOpts = { refresh: argBool(args, "refresh"), lang: argValue(args, "lang") };
     const r = isLocalVideo(url) ? await fetchLocalRun(url, root, fetchOpts) : await fetchVideoRun(url, root, fetchOpts);
     if (!r.ok) {
-      if (asJson) process.stdout.write(jsonLine(r));
+      if (asJson) print(jsonLine(r));
       fail(`no transcript for ${url}: ${r.reason}`);
     }
-    if (asJson) process.stdout.write(jsonLine({ ...r, title: r.meta.title, via: r.meta.via, duration: r.meta.duration }));
-    else if (isNoWrite()) process.stdout.write(r.markdown ?? readFileSync11(r.transcript, "utf8"));
+    if (asJson) print(jsonLine({ ...r, title: r.meta.title, via: r.meta.via, duration: r.meta.duration }));
+    else if (isNoWrite()) print(r.markdown ?? readFileSync11(r.transcript, "utf8"));
     else {
       const m = r.meta;
       const facts = [m.channel, m.duration !== void 0 ? formatStamp(m.duration) : void 0, m.via, plural2(r.segments, "segment")].filter(Boolean).join(" \xB7 ");
-      process.stdout.write(`${r.transcript}
+      print(`${r.transcript}
   ${m.title} \u2014 ${facts}${r.reused ? " (already on disk)" : ""}
 `);
     }
@@ -10387,13 +10483,20 @@ async function run(args) {
   if (cmd === "search") {
     const query = args.positional.join(" ").trim();
     if (!query) usage("usage: ultrawatch search <query> [--out <dir>] [--limit <n>] [--json]");
-    const hits = searchVideoRuns(root, query, { limit: argInt(args, "limit", { min: 1 }) ?? 10, labels: citeLabels(root, videoList(args)) });
-    if (asJson) process.stdout.write(jsonLine({ dir: root, query, hits }));
-    else for (const h of hits) process.stdout.write(`[${h.label} ${h.stamp}] ${h.title}${h.chapter ? ` \u2014 ${h.chapter}` : ""}
+    const limit = argInt(args, "limit", { min: 1 }) ?? 10;
+    const unread = unreadInCorpus(root);
+    const found = searchVideoRuns(root, query, { limit: unread.size ? Number.MAX_SAFE_INTEGER : limit, labels: citeLabels(root, videoList(args)) });
+    const hits = found.filter((h) => !unread.has(h.videoId)).slice(0, limit);
+    if (asJson) print(jsonLine({ dir: root, query, hits }));
+    else for (const h of hits) print(`[${h.label} ${h.stamp}] ${h.title}${h.chapter ? ` \u2014 ${h.chapter}` : ""}
   ${h.url}
   ${h.text}
 
 `);
+    if (!hits.length && found.length)
+      fail(
+        `only a video the last \`list\` could not read matches "${query}" (${[...new Set(found.map((h) => `${h.label}: ${unread.get(h.videoId)}`))].join("; ")})`
+      );
     if (!hits.length) fail(nothingFound(root, query));
     return;
   }
@@ -10415,12 +10518,12 @@ async function run(args) {
     const localFile = localFileOf(runDir);
     const r = localFile ? await extractLocalFrames(runDir, localFile, { effort }) : await extractFrames(runDir, { effort });
     if (!r.ok) {
-      if (asJson) process.stdout.write(jsonLine(r));
+      if (asJson) print(jsonLine(r));
       fail(r.reason);
     }
-    if (asJson) process.stdout.write(jsonLine(r));
+    if (asJson) print(jsonLine(r));
     else
-      process.stdout.write(
+      print(
         `${r.markdown}
   ${plural2(r.frames.length, "frame")} in ${r.dir} (${plural2(r.candidates, "candidate")}, ${plural2(r.duplicates, "near-duplicate")} dropped, effort ${r.effort})
 `
@@ -10438,17 +10541,19 @@ async function run(args) {
 `)
     });
     if (!r.ok) {
-      if (asJson) process.stdout.write(jsonLine(r));
+      if (asJson) print(jsonLine(r));
       fail(r.reason);
     }
-    if (asJson) process.stdout.write(jsonLine(r));
+    const unread = r.videos.filter((v) => !v.dir).length;
+    const none = "none of the listed videos had a transcript";
+    if (asJson) print(jsonLine({ ...r, ...unread === r.videos.length ? { ok: false, reason: none } : {}, unread }));
     else
-      process.stdout.write(
+      print(
         `${r.corpus}
 ${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(12)}${v.title}` : `not read \u2014 ${v.reason}`}`).join("\n")}
 `
       );
-    if (!r.videos.some((v) => v.dir)) fail("none of the listed videos had a transcript");
+    if (unread === r.videos.length) fail(none);
     return;
   }
   if (cmd === "check") {
@@ -10464,14 +10569,14 @@ ${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(1
     const r = checkAnswer(resolve6(dir), answer, { videos });
     if ("error" in r) fail(r.error);
     const failing = r.problems.filter((p) => !NOTE_KINDS.has(p.kind));
-    if (asJson) process.stdout.write(jsonLine({ ok: failing.length === 0, ...r }));
+    if (asJson) print(jsonLine({ ok: failing.length === 0, ...r }));
     else {
       const head = `${plural2(r.claims, "claim")}, ${plural2(r.citations, "citation")}, ${plural2(r.videos, "video")}`;
-      if (!failing.length) process.stdout.write(`ultrawatch check: OK \u2014 ${head}
+      if (!failing.length) print(`ultrawatch check: OK \u2014 ${head}
 `);
-      else process.stdout.write(`ultrawatch check: ${plural2(failing.length, "problem")} in ${file} (${head})
+      else print(`ultrawatch check: ${plural2(failing.length, "problem")} in ${file} (${head})
 `);
-      for (const p of r.problems) process.stdout.write(`  ${p.line ? `line ${p.line}` : "note"}: ${p.message}
+      for (const p of r.problems) print(`  ${p.line ? `line ${p.line}` : "note"}: ${p.message}
 `);
     }
     if (failing.length) process.exit(EXIT_FAILURE);
@@ -10480,16 +10585,6 @@ ${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(1
   if (cmd === "html") {
     const target = args.positional[0];
     if (!target) usage("usage: ultrawatch html <url|file|id|dir> [--summary <answer.md>] [--to <page.html>] [--frames] [--follow] [--out <dir>] [--json]");
-    let runDir;
-    if (isLocalVideo(target)) {
-      const r2 = await fetchLocalRun(target, root, { lang: argValue(args, "lang") });
-      if (!r2.ok) fail(`no transcript for ${target}: ${r2.reason}`);
-      runDir = r2.dir;
-    } else if (/^https?:\/\//i.test(target)) {
-      const r2 = await fetchVideoRun(target, root, { lang: argValue(args, "lang") });
-      if (!r2.ok) fail(`no transcript for ${target}: ${r2.reason}`);
-      runDir = r2.dir;
-    } else runDir = existsSync10(join15(root, target, "meta.json")) ? join15(root, target) : resolve6(target);
     const summaryFile = argValue(args, "summary");
     let summary;
     if (summaryFile !== void 0) {
@@ -10499,19 +10594,34 @@ ${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(1
         fail(`cannot read ${summaryFile}`);
       }
     }
-    const to = resolve6(argValue(args, "to") ?? join15(runDir, "index.html"));
-    const r = runHtml(runDir, { summary, to, lang: argValue(args, "lang"), follow: argBool(args, "follow"), frames: argBool(args, "frames") });
+    const toFlag = argValue(args, "to");
+    if (toFlag !== void 0 && !isNoWrite()) assertOurPage(resolve6(toFlag));
+    let runDir;
+    let fresh;
+    if (isLocalVideo(target) || /^https?:\/\//i.test(target)) {
+      const read2 = isLocalVideo(target) ? fetchLocalRun : fetchVideoRun;
+      const r2 = await read2(target, root, { lang: argValue(args, "lang") });
+      if (!r2.ok) fail(`no transcript for ${target}: ${r2.reason}`);
+      runDir = r2.dir;
+      if (isNoWrite() && !r2.reused) fresh = { meta: r2.meta, segments: segmentsOf(r2.markdown ?? "", r2.meta.duration) };
+    } else runDir = existsSync10(join15(root, target, "meta.json")) ? join15(root, target) : resolve6(target);
+    const to = resolve6(toFlag ?? join15(runDir, "index.html"));
+    const opts = { summary, to, lang: argValue(args, "lang"), follow: argBool(args, "follow"), frames: argBool(args, "frames") };
+    const r = runHtml(runDir, opts, fresh);
     if ("error" in r) fail(r.error);
     if (isNoWrite()) {
-      process.stdout.write(r.html);
+      print(r.html);
       return;
     }
+    assertOurPage(to);
     try {
-      writeFileSync(to, r.html);
+      const old = statSync8(to, { throwIfNoEntry: false });
+      if (old && !old.isFile()) writeFileSync(to, r.html);
+      else writeFileAtomic(old ? realpathSync2(to) : to, r.html, old ? old.mode & 511 : void 0);
     } catch (e) {
       fail(`cannot write ${to}: ${e.message}`);
     }
-    process.stdout.write(asJson ? jsonLine({ ok: true, dir: runDir, html: to }) : `${to}
+    print(asJson ? jsonLine({ ok: true, dir: runDir, html: to }) : `${to}
 `);
     return;
   }
@@ -10525,7 +10635,7 @@ ${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(1
       return fail(`cannot serve ${dir} on port ${port}: ${e.message} \u2014 try --port <n>`);
     }
     const pages = pagesIn(dir);
-    process.stdout.write(`${url}  (${dir}, Ctrl-C to stop)
+    print(`${url}  (${dir}, Ctrl-C to stop)
 ${pages.map((p) => `  ${url}${p}`).join("\n")}${pages.length ? "\n" : ""}`);
     await new Promise(() => {
     });
@@ -10533,12 +10643,12 @@ ${pages.map((p) => `  ${url}${p}`).join("\n")}${pages.length ? "\n" : ""}`);
   }
   if (cmd === "doctor") {
     const report = await doctorReport();
-    if (asJson) process.stdout.write(jsonLine(report));
+    if (asJson) print(jsonLine(report));
     else {
       const { ytdlp } = report;
       const found = "version" in ytdlp ? ytdlp : void 0;
       const age = found?.ageDays !== void 0 ? ` (${found.ageDays} days old${found.stale ? " \u2014 update it: `yt-dlp -U`, or your package manager" : ""})` : "";
-      process.stdout.write(
+      print(
         [
           `ultrawatch ${VERSION} (webindex ${ENGINE_VERSION})`,
           `  yt-dlp      ${found ? `${found.version}${age}` : "not installed \u2014 required: https://github.com/yt-dlp/yt-dlp"}`,
@@ -10578,12 +10688,12 @@ async function main(argv) {
     return usage(e.message);
   }
   if (parsed.kind === "help") {
-    process.stdout.write(`${HELP}
+    print(`${HELP}
 `);
     return;
   }
   if (parsed.kind === "version") {
-    process.stdout.write(`${VERSION}
+    print(`${VERSION}
 `);
     return;
   }
@@ -10615,6 +10725,7 @@ if (isInvokedDirectly() || isStartedFile()) {
 export {
   BOOL_FLAGS,
   COMMANDS,
+  COMMAND_FLAGS,
   HELP,
   VALUE_FLAGS,
   doctorReport,
