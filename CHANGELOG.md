@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+# [1.8.0](https://github.com/maxgfr/ultrawatch/compare/v1.7.11...v1.8.0) (2026-12-22)
+
+
+### Bug Fixes
+
+* **search:** stop sending the agent to fetch a video that is already on disk ([d909f7f](https://github.com/maxgfr/ultrawatch/commit/d909f7fec238ae4f7d942573e0347400dd52891b))
+
+
+### Features
+
+* **check:** refuse a quotation the video does not say ([da35303](https://github.com/maxgfr/ultrawatch/commit/da35303218ac2b4e557945d4c41b2f6087a4b7a8))
+
 ## [1.7.11](https://github.com/maxgfr/ultrawatch/compare/v1.7.10...v1.7.11) (2026-12-21)
 
 
