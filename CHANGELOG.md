@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [1.8.2](https://github.com/maxgfr/ultrawatch/compare/v1.8.1...v1.8.2) (2026-12-22)
+
+### Bug Fixes
+
+* protect existing files, mask signed links and stop citing unread videos ([a6b5b45](https://github.com/maxgfr/ultrawatch/commit/a6b5b45c0757ef1486f8d736b139eab1c97d72eb))
+
 ## [1.8.1](https://github.com/maxgfr/ultrawatch/compare/v1.8.0...v1.8.1) (2026-12-22)
 
 
