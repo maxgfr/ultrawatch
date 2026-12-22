@@ -8,13 +8,23 @@ describe("judge", () => {
   it("calls YouTube turning the runner away an outage, whichever words it used", () => {
     // The eight runs from 2026-11-02 to 2026-12-21, all green: 0 passed, 4 failed,
     // on four videos YouTube still lists.
-    for (const said of [REFUSED, "video unavailable", "yt-dlp failed: [youtube] iG9CE55wbtY: This content isn’t available."]) {
+    for (const said of [
+      REFUSED,
+      "video unavailable",
+      "yt-dlp failed: [youtube] iG9CE55wbtY: This content isn’t available.",
+      // 2026-12-22, on GitHub: the same yt-dlp release read the same video from a home address.
+      "yt-dlp failed: [youtube] iG9CE55wbtY: Failed to extract any player response; please report this issue on https://github.com/yt-dlp/yt-dlp/issues",
+    ]) {
       expect(judge({ ok: false, said, listed: true }), said).toBe("unreachable");
     }
   });
 
   it("calls a video YouTube no longer lists a drift, whichever words it used", () => {
     for (const said of [REFUSED, "video unavailable", "video removed"]) expect(judge({ ok: false, said, listed: false }), said).toBe("drift");
+  });
+
+  it("still calls a failed extraction a drift when nothing says the video is listed", () => {
+    expect(judge({ ok: false, said: "yt-dlp failed: [youtube] x: Failed to extract any player response" })).toBe("drift");
   });
 
   it("does not call an outage a drift", () => {

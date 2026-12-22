@@ -17,6 +17,7 @@ export const PATIENCE = 4;
 const NO_ANSWER = /timed out|ETIMEDOUT|HTTP Error (429|5\d\d)|Too Many Requests|name resolution|getaddrinfo|connection (refused|reset)|refused yt-dlp/i;
 // YouTube's words for a video that is gone, and for an address it will not serve.
 const UNAVAILABLE = /unavailable|isn.t available|not available/i;
+const YOUTUBE_FAILED = /yt-dlp failed: \[youtube\]/i;
 
 /**
  * One case, one verdict. `said` is what the engine printed about it; `listed` is
@@ -25,6 +26,10 @@ const UNAVAILABLE = /unavailable|isn.t available|not available/i;
 export function judge({ ok, said = "", listed }) {
   if (ok) return "ok";
   if (listed === false) return "drift";
+  // YouTube words its refusal differently every few weeks, so its phrasing decides
+  // nothing: a video it still lists and will not play is an address it turns away.
+  // An extractor that broke for good reads the same, and turns red with PATIENCE.
+  if (listed && YOUTUBE_FAILED.test(said)) return "unreachable";
   return NO_ANSWER.test(said) || UNAVAILABLE.test(said) ? "unreachable" : "drift";
 }
 
