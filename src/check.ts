@@ -9,6 +9,7 @@ import {
   readVideoRun,
   stampSeconds,
   unitTexts,
+  unreadInCorpus,
   type VideoRunMeta,
   type VideoSegment,
 } from "./engine.js";
@@ -63,24 +64,7 @@ export function normalizeCitations(answer: string): string {
 export const runKey = (meta: VideoRunMeta): string => (meta as { key?: string }).key ?? meta.id;
 
 interface Corpus {
-  createdAt?: unknown;
   videos?: { label?: unknown; id?: unknown; reason?: unknown }[];
-}
-
-/**
- * The runs the last `list` of `dir` could not read, with the reason. An older
- * transcript left by an earlier run proves nothing about what is there now;
- * one read since that `list` (a `fetch` of that video) does.
- */
-export function unreadInCorpus(dir: string): Map<string, string> {
-  const corpus = readJson<Corpus>(join(dir, "corpus.json"));
-  const out = new Map<string, string>();
-  for (const v of Array.isArray(corpus?.videos) ? corpus.videos : []) {
-    if (typeof v?.id !== "string" || typeof v.reason !== "string") continue;
-    const readAt = readJson<{ fetchedAt?: unknown }>(join(dir, v.id, "meta.json"))?.fetchedAt;
-    if (!(typeof readAt === "string" && typeof corpus!.createdAt === "string" && Date.parse(readAt) > Date.parse(corpus!.createdAt))) out.set(v.id, v.reason);
-  }
-  return out;
 }
 
 /** One video a run directory holds, under the label an answer cites it by. */

@@ -1,13 +1,14 @@
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { checkAnswer, NOTE_KINDS, runKey, unreadInCorpus } from "./check.js";
+import { checkAnswer, NOTE_KINDS, runKey } from "./check.js";
 import {
   argBool,
   argInt,
   argValue,
   type CliSpec,
   type CommandArgs,
+  corpusLabels,
   ENGINE_VERSION,
   EXIT_FAILURE,
   EXIT_OK,
@@ -31,7 +32,9 @@ import {
   localFileOf,
   parseArgs,
   readVideoRun,
+  redactUrls,
   searchVideoRuns,
+  unreadInCorpus,
   VIDEO_TRANSCRIBERS,
   videoRoot,
   whisperModel,
@@ -41,7 +44,6 @@ import {
   ytdlpVersionAge,
 } from "./engine.js";
 import { PAGE_MARK, runHtml, segmentsOf, type VideoRun } from "./html.js";
-import { redactUrls } from "./redact.js";
 import { pagesIn, serve } from "./serve.js";
 import { VERSION } from "./version.js";
 
@@ -187,9 +189,15 @@ function citeLabels(root: string, videos?: string[]): Map<string, string> | unde
 }
 
 /** Why a search came back empty: no video read yet, or videos that do not say it. */
-function nothingFound(root: string, query: string): string {
+function nothingFound(root: string, query: string, labels = corpusLabels(root)): string {
   const alone = readVideoRun(root);
-  const metas = alone ? [alone.meta] : listVideoRuns(root).map((r) => r.meta);
+  // What the last `list` could not read was not searched, even when an older transcript is still there.
+  const unread = unreadInCorpus(root);
+  const metas = (alone ? [alone.meta] : listVideoRuns(root).map((r) => r.meta)).filter((m) => !unread.has(runKey(m)));
+  if (unread.size) {
+    const why = [...unread].map(([id, reason]) => `${labels.get(id) ?? id}: ${reason}`).join("; ");
+    return `nothing in the ${plural(metas.length, "video")} read under ${root} matches "${query}", and the last \`list\` could not read ${plural(unread.size, "video")} (${why})`;
+  }
   if (!metas.length) return `nothing under ${root} matches "${query}" — \`ultrawatch fetch <url>\` reads a video first`;
   const spoken = [...new Set(metas.map((m) => m.track ?? m.language).filter(Boolean))].join(", ");
   return `nothing in the ${plural(metas.length, "video")} read under ${root} matches "${query}" — search is by word: try the video's own words${spoken ? ` (${spoken})` : ""}, or read TRANSCRIPT.md; it may simply not say`;
@@ -251,17 +259,11 @@ async function run(args: CommandArgs): Promise<void> {
     const query = args.positional.join(" ").trim();
     if (!query) usage("usage: ultrawatch search <query> [--out <dir>] [--limit <n>] [--json]");
     const limit = argInt(args, "limit", { min: 1 }) ?? 10;
-    // What the last `list` could not read is not evidence, even when an older transcript is still there.
-    const unread = unreadInCorpus(root);
-    const found = searchVideoRuns(root, query, { limit: unread.size ? Number.MAX_SAFE_INTEGER : limit, labels: citeLabels(root, videoList(args)) });
-    const hits = found.filter((h) => !unread.has(h.videoId)).slice(0, limit);
+    const labels = citeLabels(root, videoList(args));
+    const hits = searchVideoRuns(root, query, { limit, labels });
     if (asJson) print(jsonLine({ dir: root, query, hits }));
     else for (const h of hits) print(`[${h.label} ${h.stamp}] ${h.title}${h.chapter ? ` — ${h.chapter}` : ""}\n  ${h.url}\n  ${h.text}\n\n`);
-    if (!hits.length && found.length)
-      fail(
-        `only a video the last \`list\` could not read matches "${query}" (${[...new Set(found.map((h) => `${h.label}: ${unread.get(h.videoId)}`))].join("; ")})`,
-      );
-    if (!hits.length) fail(nothingFound(root, query));
+    if (!hits.length) fail(nothingFound(root, query, labels));
     return;
   }
 
@@ -306,19 +308,13 @@ async function run(args: CommandArgs): Promise<void> {
       lang: argValue(args, "lang"),
       onVideo: (done, total, title) => process.stderr.write(`  [${done}/${total}] ${title}\n`),
     });
-    if (!r.ok) {
-      if (asJson) print(jsonLine(r));
-      fail(r.reason);
-    }
-    // Read none: the report itself says so, not only the exit code. Read some: `unread` counts the rest.
-    const unread = r.videos.filter((v) => !v.dir).length;
-    const none = "none of the listed videos had a transcript";
-    if (asJson) print(jsonLine({ ...r, ...(unread === r.videos.length ? { ok: false, reason: none } : {}), unread }));
-    else
+    // `unread` counts what could not be read, also when that is every video and the result is not `ok`.
+    if (asJson) print(jsonLine(r.videos ? { ...r, unread: r.videos.filter((v) => !v.dir).length } : r));
+    else if (r.videos)
       print(
         `${r.corpus}\n${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(12)}${v.title}` : `not read — ${v.reason}`}`).join("\n")}\n`,
       );
-    if (unread === r.videos.length) fail(none);
+    if (!r.ok) fail(r.reason);
     return;
   }
 

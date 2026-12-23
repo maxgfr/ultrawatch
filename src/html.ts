@@ -7,10 +7,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { formatStamp, readVideoRun, stampSeconds, type VideoSegment } from "./engine.js";
+import { formatStamp, readVideoRun, redactUrls, stampSeconds, type VideoSegment } from "./engine.js";
 import { OVERVIEW_CSS, OVERVIEW_SCRIPT, type OverviewLabels, overviewHtml } from "./overview.js";
 import { PLAYER_CSS, PLAYER_SCRIPT, type PlayerLabels, playerHtml } from "./player.js";
-import { redactUrls } from "./redact.js";
 
 interface Frame {
   file: string;
