@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [1.9.0](https://github.com/maxgfr/ultrawatch/compare/v1.8.3...v1.9.0) (2026-12-23)
+
+### Features
+
+* note a short sentence without a citation in check ([342a088](https://github.com/maxgfr/ultrawatch/commit/342a0881a867870754698d1ff8f2e44dd48b941c))
+
 ## [1.8.3](https://github.com/maxgfr/ultrawatch/compare/v1.8.2...v1.8.3) (2026-12-23)
 
 ### Bug Fixes
