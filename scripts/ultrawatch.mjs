@@ -10884,6 +10884,8 @@ configure({
 
 // src/check.ts
 var CLAIM_MIN_WORDS = 6;
+var SENTENCE_MIN_WORDS = 3;
+var STATEMENT_END = /[.!…。！]["'”’»)\]*_]*$/u;
 var QUOTE_MIN_WORDS = 4;
 var SLACK_S = 5;
 var STAMP2 = /^V(\d+) ((?:\d+:)?\d{1,2}:\d{2})$/;
@@ -10957,7 +10959,7 @@ function videosOf(dir, videos) {
   }
   return { error: `${dir} is neither a video run (meta.json, segments.json) nor a corpus (corpus.json)` };
 }
-var NOTE_KINDS = /* @__PURE__ */ new Set(["inert", "meta-only", "on-screen-quote"]);
+var NOTE_KINDS = /* @__PURE__ */ new Set(["short-uncited", "inert", "meta-only", "on-screen-quote"]);
 var words = (t) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 var SOURCES_HEADING = /^#{1,6}\s+(?:sources?|references?|citations?|liens?|références?|bibliograph\w*)\b/i;
 function closingSourcesMask(lines) {
@@ -11003,9 +11005,10 @@ function checkAnswer(dir, rawAnswer, opts = {}) {
       const tokens = citationTokensIn(text, isVideoCitation);
       const line = lineOf(text);
       for (const t of tokens) cited.add(t);
-      if (words(text.replace(/\[[^\]]*\]/g, " ")) >= CLAIM_MIN_WORDS) {
+      const length = words(text.replace(/\[[^\]]*\]/g, " "));
+      const quote = text.length > 70 ? `${text.slice(0, 67)}\u2026` : text;
+      if (length >= CLAIM_MIN_WORDS) {
         claims++;
-        const quote = text.length > 70 ? `${text.slice(0, 67)}\u2026` : text;
         if (!tokens.length) problems.push({ line, kind: "uncited", message: `uncited claim \u2014 "${quote}"` });
         else if (tokens.every((t) => META.test(t)))
           problems.push({
@@ -11013,7 +11016,8 @@ function checkAnswer(dir, rawAnswer, opts = {}) {
             kind: "meta-only",
             message: `grounded only by the header [M] \u2014 fine for a title, a date or a duration, not for what the video says: "${quote}"`
           });
-      }
+      } else if (!tokens.length && length >= SENTENCE_MIN_WORDS && STATEMENT_END.test(text.trim()))
+        problems.push({ line, kind: "short-uncited", message: `no citation on a short sentence \u2014 cite it if it says something about the video: "${quote}"` });
       for (const tok of tokens) problems.push(...judge(tok, videos, line));
       problems.push(...judgeQuotes(text, tokens, videos, line));
     }
@@ -12055,7 +12059,8 @@ COMMANDS
            they were said when an ellipsis joins them. <run> is a
            video's directory, a corpus, or a directory of videos fetched one
            by one with --videos naming V1, V2\u2026 in order. Exits 1 with a
-           line-by-line report otherwise; an answer with no claim fails too.
+           line-by-line report otherwise; an answer with no claim fails too. A
+           shorter sentence (three to five words) without a citation is noted.
   html     One self-contained page to watch and understand a video: the
            player \u2014 the local file when the run was read from disk, YouTube's
            embed, or both with a switch \u2014 with a speed slider from 0.5\xD7 to 4\xD7 (YouTube

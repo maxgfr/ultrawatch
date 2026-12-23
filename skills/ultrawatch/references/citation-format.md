@@ -57,7 +57,9 @@ Headings, code blocks and a `## Sources` or `## References` list **at the end**
 are not claims (a sources heading anywhere else sets nothing aside). A stamp
 that appears only there is noted — it grounds nothing — but does not fail the
 check; nor does a claim grounded only by `[M]`, which is noted so you can see
-it is not about what the video says.
+it is not about what the video says; nor does a sentence of three to five words
+without a citation (`no citation on a short sentence`). Read that note: "She
+became a millionaire." is a claim about the video, so cite it or drop it.
 
 ## Quotes
 

@@ -98,7 +98,8 @@ COMMANDS
            they were said when an ellipsis joins them. <run> is a
            video's directory, a corpus, or a directory of videos fetched one
            by one with --videos naming V1, V2… in order. Exits 1 with a
-           line-by-line report otherwise; an answer with no claim fails too.
+           line-by-line report otherwise; an answer with no claim fails too. A
+           shorter sentence (three to five words) without a citation is noted.
   html     One self-contained page to watch and understand a video: the
            player — the local file when the run was read from disk, YouTube's
            embed, or both with a switch — with a speed slider from 0.5× to 4× (YouTube

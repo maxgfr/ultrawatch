@@ -45,7 +45,8 @@ fails when:
    are joined by an ellipsis in another order than they were said.
 
 Linked stamps (`[V1 00:30](…)`) and shorthand (`[V1 09:06, 09:15]`) are read as plain ones. A claim
-grounded only by `[M]` is noted; an answer with no claim fails.
+grounded only by `[M]` is noted, and so is a sentence of three to five words with no citation; an
+answer with no claim fails.
 
 ## Build & release
 

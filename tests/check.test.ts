@@ -80,6 +80,30 @@ describe("checkAnswer on a single video", () => {
     expect(r.problems[2]!.message).toBe("[V1 45:10] — V1 is only 20:03 long");
   });
 
+  it("notes a short sentence without a citation, and does not fail on it", () => {
+    const answer = [
+      "Robinson says every child starts with great creative capacities [V1 02:16].",
+      "",
+      "She became a millionaire.",
+      "",
+      "- He hated **school**!",
+      "",
+      "Three points stand out:",
+      "",
+      "Why does it matter?",
+      "",
+      "- Key takeaways",
+      "- She moved to London [V1 02:16].",
+    ].join("\n");
+    const r = checkAnswer(TED, answer);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.problems.map((p) => [p.line, p.kind, NOTE_KINDS.has(p.kind)])).toEqual([
+      [3, "short-uncited", true],
+      [5, "short-uncited", true],
+    ]);
+    expect(r.claims).toBe(1);
+  });
+
   it("lets [M] ground what the header says, and sets code and a sources list aside", () => {
     const answer = [
       "The talk was published by TED in 2007 and runs twenty minutes [M].",

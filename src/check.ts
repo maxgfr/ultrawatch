@@ -25,6 +25,10 @@ import {
 // the claim cites. The engine reads the citations; the verdict is this file's.
 
 const CLAIM_MIN_WORDS = 6;
+/** From here to a claim, a finished sentence without a citation is noted: "He left school." says something too. */
+const SENTENCE_MIN_WORDS = 3;
+/** Ends as a statement does — a label, a lead-in (":") or a question does not. */
+const STATEMENT_END = /[.!…。！]["'”’»)\]*_]*$/u;
 /** Fewer quoted words than this are a term or an irony, not a quotation. */
 const QUOTE_MIN_WORDS = 4;
 const SLACK_S = 5;
@@ -137,10 +141,11 @@ export function videosOf(dir: string, videos?: string[]): Map<string, CheckedVid
 
 export interface CheckProblem {
   line?: number;
-  /** `inert`, `meta-only` and `on-screen-quote` are notes: they do not fail the check. */
+  /** `short-uncited`, `inert`, `meta-only` and `on-screen-quote` are notes: they do not fail the check. */
   kind:
     | "empty"
     | "uncited"
+    | "short-uncited"
     | "unknown-video"
     | "unread-video"
     | "bad-stamp"
@@ -161,7 +166,7 @@ export interface CheckReport {
 }
 
 /** Notes, not failures. */
-export const NOTE_KINDS: ReadonlySet<CheckProblem["kind"]> = new Set(["inert", "meta-only", "on-screen-quote"]);
+export const NOTE_KINDS: ReadonlySet<CheckProblem["kind"]> = new Set(["short-uncited", "inert", "meta-only", "on-screen-quote"]);
 
 const words = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 const SOURCES_HEADING = /^#{1,6}\s+(?:sources?|references?|citations?|liens?|références?|bibliograph\w*)\b/i;
@@ -224,9 +229,10 @@ export function checkAnswer(dir: string, rawAnswer: string, opts: { videos?: str
       const tokens = citationTokensIn(text, isVideoCitation);
       const line = lineOf(text);
       for (const t of tokens) cited.add(t);
-      if (words(text.replace(/\[[^\]]*\]/g, " ")) >= CLAIM_MIN_WORDS) {
+      const length = words(text.replace(/\[[^\]]*\]/g, " "));
+      const quote = text.length > 70 ? `${text.slice(0, 67)}…` : text;
+      if (length >= CLAIM_MIN_WORDS) {
         claims++;
-        const quote = text.length > 70 ? `${text.slice(0, 67)}…` : text;
         if (!tokens.length) problems.push({ line, kind: "uncited", message: `uncited claim — "${quote}"` });
         else if (tokens.every((t) => META.test(t)))
           problems.push({
@@ -234,7 +240,8 @@ export function checkAnswer(dir: string, rawAnswer: string, opts: { videos?: str
             kind: "meta-only",
             message: `grounded only by the header [M] — fine for a title, a date or a duration, not for what the video says: "${quote}"`,
           });
-      }
+      } else if (!tokens.length && length >= SENTENCE_MIN_WORDS && STATEMENT_END.test(text.trim()))
+        problems.push({ line, kind: "short-uncited", message: `no citation on a short sentence — cite it if it says something about the video: "${quote}"` });
       for (const tok of tokens) problems.push(...judge(tok, videos, line));
       problems.push(...judgeQuotes(text, tokens, videos, line));
     }

@@ -61,7 +61,7 @@ function cli(args, env = {}) {
 }
 
 // `check` notes that do not fail it: a stamp only in a sources list, a claim grounded by [M].
-const NOTES = new Set(["inert", "meta-only"]);
+const NOTES = new Set(["short-uncited", "inert", "meta-only"]);
 
 const RUNGS = ["manual-subs", "auto-subs", "whisper"];
 
