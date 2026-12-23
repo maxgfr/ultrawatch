@@ -12029,7 +12029,7 @@ function pagesIn(dir) {
 }
 
 // src/version.ts
-var VERSION = "1.9.0";
+var VERSION = "1.9.1";
 
 // src/cli.ts
 var HELP = `ultrawatch v${VERSION} (webindex ${ENGINE_VERSION})
