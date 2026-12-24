@@ -316,10 +316,11 @@ export function runHtml(runDir: string, opts: HtmlOptions, fresh?: VideoRun): { 
   const lang = (opts.lang ?? (meta as { lang?: string }).lang ?? meta.language ?? "en").toLowerCase().split(/[-_]/)[0]!;
   const L: Labels = lang === "fr" ? LABELS.fr : LABELS.en;
   const p = player(meta, pageDir, L);
+  const answer = opts.summary && redactUrls(opts.summary);
   // The page's header already carries the title: a summary's leading `# Title` would repeat it.
-  const summary = opts.summary ? summaryToHtml(redactUrls(opts.summary).replace(/^\s*#\s[^\n]*\n/, ""), L) : undefined;
+  const summary = answer ? summaryToHtml(answer.replace(/^\s*#\s[^\n]*\n/, ""), L) : undefined;
 
-  const overview = overviewHtml({ duration: meta.duration ?? Math.max(0, ...segments.map((s) => s.end)), segments, chapters, summary: opts.summary }, L);
+  const overview = overviewHtml({ duration: meta.duration ?? Math.max(0, ...segments.map((s) => s.end)), segments, chapters, summary: answer }, L);
 
   const facts = [
     meta.channel,

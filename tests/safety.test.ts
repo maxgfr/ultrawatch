@@ -167,6 +167,19 @@ describe("signed links and credentials", () => {
     expect(stdout()).not.toContain(SECRET);
   });
 
+  it("are not in the overview of a page, made from the summary's headings", async () => {
+    const link = `https://example.invalid/talk?token=${SECRET}`;
+    const talk = join(dir, "talk");
+    mkdirSync(talk);
+    writeFileSync(join(talk, "meta.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(TED, "meta.json"), "utf8")), duration: 120, chapters: [] }));
+    writeFileSync(join(talk, "segments.json"), JSON.stringify([{ start: 0, end: 120, text: "all of it" }]));
+    writeFileSync(join(dir, "sum.md"), `## ${link}\n- a [V1 00:01, 00:02]\n\n## Part two\n- b [V1 01:40, 01:41]\n`);
+    expect(await run(["html", talk, "--summary", join(dir, "sum.md")])).toBe(0);
+    const page = readFileSync(join(talk, "index.html"), "utf8");
+    expect(page).toContain('class="seg-part');
+    expect(page).not.toContain(SECRET);
+  });
+
   it("leave an ordinary address as it is", async () => {
     setVideoDeps({ run: ytdlp(), have: () => true });
     expect(await run(["fetch", ZOO, "--out", dir])).toBe(0);
