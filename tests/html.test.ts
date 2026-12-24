@@ -107,6 +107,17 @@ describe("the page", () => {
     expect(r.html).toContain(".uwp [hidden]{display:none!important}");
   });
 
+  it("embeds YouTube only for a video that is on YouTube", () => {
+    const meta = JSON.parse(readFileSync(join(TED, "meta.json"), "utf8"));
+    const embedded = (webpageUrl: string) => {
+      const r = runHtml(TED, { to: join(dir, "d.html") }, { meta: { ...meta, webpageUrl }, segments: [{ start: 0, end: 5, text: "hello" }] } as never);
+      if ("error" in r) throw new Error(r.error);
+      return /data-yt="([^"]*)"/.exec(r.html)?.[1];
+    };
+    expect(embedded("https://www.youtube.com/watch?v=iG9CE55wbtY")).toBe("iG9CE55wbtY");
+    expect(embedded("https://www.facebook.com/watch/?v=1234567890123456")).toBeUndefined();
+  });
+
   it("names a directory that holds no run", () => {
     expect(runHtml(dir, { to: join(dir, "x.html") })).toEqual({ error: expect.stringContaining("no video run") });
   });

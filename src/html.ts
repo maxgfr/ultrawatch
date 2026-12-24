@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { formatStamp, readVideoRun, redactUrls, stampSeconds, type VideoSegment } from "./engine.js";
+import { formatStamp, readVideoRun, redactUrls, stampSeconds, type VideoSegment, youtubeVideoId } from "./engine.js";
 import { OVERVIEW_CSS, OVERVIEW_SCRIPT, type OverviewLabels, overviewHtml } from "./overview.js";
 import { PLAYER_CSS, PLAYER_SCRIPT, type PlayerLabels, playerHtml } from "./player.js";
 
@@ -271,8 +271,7 @@ function href(target: string, pageDir: string): string {
 
 function player(meta: { webpageUrl: string; file?: string }, pageDir: string, L: Labels): { html: string; kind: string } {
   const file = meta.file && existsSync(meta.file) ? meta.file : undefined;
-  const youtubeId = /[?&]v=([A-Za-z0-9_-]{11})/.exec(meta.webpageUrl)?.[1];
-  return playerHtml({ file: file && href(file, pageDir), youtubeId, pageUrl: meta.webpageUrl }, L);
+  return playerHtml({ file: file && href(file, pageDir), youtubeId: youtubeVideoId(meta.webpageUrl), pageUrl: meta.webpageUrl }, L);
 }
 
 export interface HtmlOptions {
