@@ -169,6 +169,14 @@ export interface CheckReport {
 export const NOTE_KINDS: ReadonlySet<CheckProblem["kind"]> = new Set(["short-uncited", "inert", "meta-only", "on-screen-quote"]);
 
 const words = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+/** What a claim says in words: the text of its links, without images, citations and addresses. A link on its own is a reference. */
+const prose = (t: string) =>
+  /^\s*\[[^\]]*\]\([^)]*\)\s*$/.test(t)
+    ? ""
+    : t
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/\[[^\]]*\]/g, " ");
 const SOURCES_HEADING = /^#{1,6}\s+(?:sources?|references?|citations?|liens?|références?|bibliograph\w*)\b/i;
 
 /**
@@ -229,7 +237,7 @@ export function checkAnswer(dir: string, rawAnswer: string, opts: { videos?: str
       const tokens = citationTokensIn(text, isVideoCitation);
       const line = lineOf(text);
       for (const t of tokens) cited.add(t);
-      const length = words(text.replace(/\[[^\]]*\]/g, " "));
+      const length = words(prose(text));
       const quote = text.length > 70 ? `${text.slice(0, 67)}…` : text;
       if (length >= CLAIM_MIN_WORDS) {
         claims++;

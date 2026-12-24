@@ -58,6 +58,19 @@ describe("checkAnswer on a single video", () => {
     expect(r).toMatchObject({ claims: 1, citations: 1, videos: 1, problems: [] });
   });
 
+  it("counts the words of a link: a claim is one whether or not it is linked", () => {
+    const kinds = (answer: string) => {
+      const r = checkAnswer(TED, `Children starting school this year will retire around 2065, nobody knows the future [V1 02:16].\n\n${answer}\n`);
+      if ("error" in r) throw new Error(r.error);
+      return r.problems.map((p) => p.kind);
+    };
+    expect(kinds("She [left school](https://example.invalid).")).toEqual(["short-uncited"]);
+    expect(kinds("She [left the school and went back home](https://example.invalid).")).toEqual(["uncited"]);
+    // A reference, an image: no claim of their own.
+    expect(kinds("[Do schools kill creativity, the whole talk](https://example.invalid)")).toEqual([]);
+    expect(kinds("![A man on a stage in front of an audience](https://example.invalid/a.png)")).toEqual([]);
+  });
+
   it("reports each problem on its line", () => {
     const answer = [
       "# Title is not a claim",
