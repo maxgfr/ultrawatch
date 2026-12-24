@@ -2,12 +2,12 @@
 
 // src/cli.ts
 import { existsSync as existsSync10, readFileSync as readFileSync12, realpathSync as realpathSync2, statSync as statSync8, writeFileSync } from "fs";
-import { join as join16, resolve as resolve6 } from "path";
+import { join as join16, resolve as resolve7 } from "path";
 import { pathToFileURL as pathToFileURL3 } from "url";
 
 // src/check.ts
 import { existsSync, readFileSync as readFileSync2 } from "fs";
-import { join as join2 } from "path";
+import { basename as basename6, dirname as dirname3, join as join2, resolve as resolve5 } from "path";
 
 // src/vendor/webindex-engine.mjs
 import { tmpdir } from "os";
@@ -2229,7 +2229,7 @@ function repeatedLead(lines, previous) {
 function mergeSegments(cues, breaks = []) {
   const out = [];
   let cur;
-  const flush = () => {
+  const flush2 = () => {
     if (cur) out.push(cur);
     cur = void 0;
   };
@@ -2238,7 +2238,7 @@ function mergeSegments(cues, breaks = []) {
   let spaceRuns = 0;
   let endsInSpace = false;
   for (const cue of cues) {
-    if (cur && (cue.start - cur.end > PAUSE_S || cue.end - cur.start > MAX_SEGMENT_S || crossesBreak(cur.start, cue.start))) flush();
+    if (cur && (cue.start - cur.end > PAUSE_S || cue.end - cur.start > MAX_SEGMENT_S || crossesBreak(cur.start, cue.start))) flush2();
     const found = cue.text.match(SENTENCE_END)?.length ?? 0;
     const runs = cue.text.match(/\s+/g)?.length ?? 0;
     if (cur) {
@@ -2252,9 +2252,9 @@ function mergeSegments(cues, breaks = []) {
       endsInSpace = /\s$/.test(cue.text);
       cur = { ...cue };
     }
-    if (sentences2 >= MAX_SENTENCES || ENDS_SENTENCE.test(cue.text) && spaceRuns + 1 >= WORDS_TO_CLOSE) flush();
+    if (sentences2 >= MAX_SENTENCES || ENDS_SENTENCE.test(cue.text) && spaceRuns + 1 >= WORDS_TO_CLOSE) flush2();
   }
-  flush();
+  flush2();
   return out;
 }
 var TIMING;
@@ -4979,8 +4979,8 @@ function looksLikeJunkExtraction(text) {
   const strong = hits.find(([, , kind]) => kind === "strong");
   if (!strong) return void 0;
   if (hits.length >= 2) return strong[1];
-  const prose = t.split("\n").filter((l) => l.trim().length >= 60 && !JUNK_PATTERNS.some(([re]) => re.test(l))).length;
-  return prose < 3 ? strong[1] : void 0;
+  const prose2 = t.split("\n").filter((l) => l.trim().length >= 60 && !JUNK_PATTERNS.some(([re]) => re.test(l))).length;
+  return prose2 < 3 ? strong[1] : void 0;
 }
 function readFellShort(res) {
   if (REFUSED_STATUS.has(res.status)) return res.status ? `got HTTP ${res.status}` : "got no answer";
@@ -9151,7 +9151,7 @@ function textProfile(html) {
   const at = [];
   const len = [];
   const link = [];
-  const prose = [];
+  const prose2 = [];
   let inA = false;
   let inP = false;
   let total = 0;
@@ -9166,7 +9166,7 @@ function textProfile(html) {
     at.push(m.index);
     len.push(total);
     link.push(linked);
-    prose.push(para);
+    prose2.push(para);
     last = m.index + m[0].length;
     const name = tagName(m[0]);
     const closing = m[0][1] === "/";
@@ -9188,7 +9188,7 @@ function textProfile(html) {
     if (!at.length) return { len: 0, link: 0, prose: 0 };
     const i = index(from);
     const j = index(to);
-    return { len: len[j] - len[i], link: link[j] - link[i], prose: prose[j] - prose[i] };
+    return { len: len[j] - len[i], link: link[j] - link[i], prose: prose2[j] - prose2[i] };
   };
 }
 function headlineProse(clean3, stats, lists, minProse) {
@@ -9315,8 +9315,8 @@ function mainContent(html) {
     const kept = outer.filter((r) => r === best || blockKind(r.open) === kind && (bestIsList || !linkList(r)));
     if (bestIsList) {
       const listProse = kept.reduce((n, r) => n + stats(r.start, r.end).prose, 0);
-      const prose = headlineProse(clean3, stats, outer.filter(linkList), Math.max(MIN_PROSE, listProse + 1));
-      if (prose !== void 0) return from(prose.html, prose.region);
+      const prose2 = headlineProse(clean3, stats, outer.filter(linkList), Math.max(MIN_PROSE, listProse + 1));
+      if (prose2 !== void 0) return from(prose2.html, prose2.region);
     }
     const keptLen = kept.reduce((n, r) => n + r.len, 0);
     if (keptLen < 500 && keptLen < visibleLength(clean3) * 0.3) return whole2;
@@ -10770,35 +10770,35 @@ function extractClaimUnits(text, opts = {}) {
   const skipHeader = opts.skipTableHeader !== false;
   const stored = (raw) => opts.keepInlineCode ? raw : stripInlineCode(raw);
   const units = [];
-  let prose = [];
+  let prose2 = [];
   let section;
   const tag = (u) => section === void 0 ? u : { ...u, section };
-  const flush = () => {
-    if (prose.length) units.push(tag({ kind: "text", text: prose.join(" ") }));
-    prose = [];
+  const flush2 = () => {
+    if (prose2.length) units.push(tag({ kind: "text", text: prose2.join(" ") }));
+    prose2 = [];
   };
   let i = 0;
   while (i < lines.length) {
     if (skip(i)) {
-      flush();
+      flush2();
       i++;
       continue;
     }
     const raw = lines[i];
     const line = stripInlineCode(raw);
     const t = line.trim();
-    if (!prose.length && isReferenceDefinition(raw)) {
+    if (!prose2.length && isReferenceDefinition(raw)) {
       i++;
       continue;
     }
     if (t === "" || isHeadingOrRule(t) || isTableSeparator(line)) {
-      flush();
+      flush2();
       if (/^#{1,6}\s/.test(t)) section = opts.sectionTag?.(t);
       i++;
       continue;
     }
     if (isTableRow(line)) {
-      flush();
+      flush2();
       const next = i + 1 < lines.length && !skip(i + 1) ? stripInlineCode(lines[i + 1]) : "";
       if (!(skipHeader && isTableSeparator(next))) units.push(tag({ kind: "text", text: tableCells2(stored(raw)) }));
       i++;
@@ -10807,11 +10807,11 @@ function extractClaimUnits(text, opts = {}) {
     if (/^\s*>/.test(line)) {
       if (quoteMode === "prose") {
         const dequoted = stored(raw).replace(/^\s*>\s?/, "").trim();
-        if (dequoted) prose.push(dequoted);
+        if (dequoted) prose2.push(dequoted);
         i++;
         continue;
       }
-      flush();
+      flush2();
       const quoted = [];
       while (i < lines.length && !skip(i)) {
         if (!/^\s*>/.test(stripInlineCode(lines[i]))) break;
@@ -10823,7 +10823,7 @@ function extractClaimUnits(text, opts = {}) {
       continue;
     }
     if (isListItem(line)) {
-      flush();
+      flush2();
       const items = [];
       while (i < lines.length && !skip(i)) {
         const rawL = lines[i];
@@ -10841,10 +10841,10 @@ function extractClaimUnits(text, opts = {}) {
       units.push(tag({ kind: "list", items }));
       continue;
     }
-    prose.push(stored(raw));
+    prose2.push(stored(raw));
     i++;
   }
-  flush();
+  flush2();
   return units;
 }
 function unitTexts(unit) {
@@ -10952,6 +10952,10 @@ function checked(label, dir) {
     ...Array.isArray(frames) ? { frames: frames.map((f) => Number(f.time)).filter(Number.isFinite) } : {}
   };
 }
+function unreadRun(dir) {
+  const run2 = resolve5(dir);
+  return unreadInCorpus(dirname3(run2)).get(basename6(run2));
+}
 function videosOf(dir, videos) {
   const out = /* @__PURE__ */ new Map();
   const gone = unreadInCorpus(dir);
@@ -10963,7 +10967,10 @@ function videosOf(dir, videos) {
     videos.forEach((id, i) => out.set(`V${i + 1}`, read2(`V${i + 1}`, id)));
     return out;
   }
-  if (readVideoRun(dir)) return /* @__PURE__ */ new Map([["V1", checked("V1", dir)]]);
+  if (readVideoRun(dir)) {
+    const unread = unreadRun(dir);
+    return /* @__PURE__ */ new Map([["V1", unread === void 0 ? checked("V1", dir) : { label: "V1", unread }]]);
+  }
   if (existsSync(join2(dir, "corpus.json"))) {
     const corpus = readJson3(join2(dir, "corpus.json"));
     if (!Array.isArray(corpus?.videos)) return { error: `${join2(dir, "corpus.json")} is not a readable corpus \u2014 run \`ultrawatch list\` again` };
@@ -10985,6 +10992,7 @@ function videosOf(dir, videos) {
 }
 var NOTE_KINDS = /* @__PURE__ */ new Set(["short-uncited", "inert", "meta-only", "on-screen-quote"]);
 var words = (t) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+var prose = (t) => /^\s*\[[^\]]*\]\([^)]*\)\s*$/.test(t) ? "" : t.replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[[^\]]*\]/g, " ");
 var SOURCES_HEADING = /^#{1,6}\s+(?:sources?|references?|citations?|liens?|références?|bibliograph\w*)\b/i;
 function closingSourcesMask(lines) {
   const mask = lines.map(() => false);
@@ -11029,7 +11037,7 @@ function checkAnswer(dir, rawAnswer, opts = {}) {
       const tokens = citationTokensIn(text, isVideoCitation);
       const line = lineOf(text);
       for (const t of tokens) cited.add(t);
-      const length = words(text.replace(/\[[^\]]*\]/g, " "));
+      const length = words(prose(text));
       const quote = text.length > 70 ? `${text.slice(0, 67)}\u2026` : text;
       if (length >= CLAIM_MIN_WORDS) {
         claims++;
@@ -11159,7 +11167,7 @@ function judge(tok, videos, line) {
 
 // src/html.ts
 import { existsSync as existsSync9, readFileSync as readFileSync11 } from "fs";
-import { dirname as dirname3, isAbsolute, join as join14, relative, sep as sep2 } from "path";
+import { dirname as dirname4, isAbsolute, join as join14, relative, sep as sep2 } from "path";
 import { pathToFileURL as pathToFileURL2 } from "url";
 
 // src/overview.ts
@@ -11186,7 +11194,7 @@ function summarySections(md) {
   const close = () => {
     if (cur) out.push({ title: cur.title, stamps: citedSeconds(cur.lines.join("\n")) });
   };
-  for (const line of md.split("\n")) {
+  for (const line of md.split(/\r\n?|\n/)) {
     const h = /^##\s+(.*)$/.exec(line);
     if (h) {
       close();
@@ -11632,7 +11640,7 @@ function markdownToHtml(md, toc = []) {
   let para = [];
   let list;
   let quote = [];
-  const flush = () => {
+  const flush2 = () => {
     if (para.length) out.push(`<p>${inline(para.join(" "))}</p>`);
     para = [];
     if (list) out.push(`<${list.tag}>${list.items.map((i) => `<li>${inline(i)}</li>`).join("")}</${list.tag}>`);
@@ -11644,18 +11652,18 @@ function markdownToHtml(md, toc = []) {
     const line = lines[i];
     const h = /^(#{1,4})\s+(.*)$/.exec(line);
     const li = /^\s*(?:([-*+])|(\d+)[.)])\s+(.*)$/.exec(line);
-    if (!line.trim()) flush();
+    if (!line.trim()) flush2();
     else if (h) {
-      flush();
+      flush2();
       const level = h[1].length;
       const id = `s${toc.length + 1}`;
       toc.push({ id, title: h[2].replace(/\[[^\]]*\]/g, "").trim(), level });
       out.push(`<h${level + 1} id="${id}">${inline(h[2])}</h${level + 1}>`);
     } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
-      flush();
+      flush2();
       out.push("<hr>");
     } else if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? "")) {
-      flush();
+      flush2();
       const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
       const head = cells(line);
       i++;
@@ -11665,20 +11673,20 @@ function markdownToHtml(md, toc = []) {
         `<table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`
       );
     } else if (/^\s*>/.test(line)) {
-      if (para.length || list) flush();
+      if (para.length || list) flush2();
       quote.push(line.replace(/^\s*>\s?/, ""));
     } else if (li) {
       const tag = li[1] ? "ul" : "ol";
-      if (para.length || quote.length || list && list.tag !== tag) flush();
+      if (para.length || quote.length || list && list.tag !== tag) flush2();
       list ??= { tag, items: [] };
       list.items.push(li[3]);
     } else if (list && /^\s+\S/.test(line)) list.items[list.items.length - 1] += ` ${line.trim()}`;
     else {
-      if (list || quote.length) flush();
+      if (list || quote.length) flush2();
       para.push(line.trim());
     }
   }
-  flush();
+  flush2();
   return { html: out.join("\n"), toc };
 }
 function summaryToHtml(md, L) {
@@ -11724,10 +11732,10 @@ function href(target, pageDir) {
 }
 function player(meta, pageDir, L) {
   const file = meta.file && existsSync9(meta.file) ? meta.file : void 0;
-  const youtubeId = /[?&]v=([A-Za-z0-9_-]{11})/.exec(meta.webpageUrl)?.[1];
-  return playerHtml({ file: file && href(file, pageDir), youtubeId, pageUrl: meta.webpageUrl }, L);
+  return playerHtml({ file: file && href(file, pageDir), youtubeId: youtubeVideoId(meta.webpageUrl), pageUrl: meta.webpageUrl }, L);
 }
 var PAGE_MARK = '<meta name="generator" content="ultrawatch">';
+var isOurPage = (text) => text.startsWith("<!DOCTYPE html>\n<html ") && text.split("</head>")[0].includes(PAGE_MARK);
 function segmentsOf(markdown, duration) {
   const at = [...markdown.matchAll(/^\[((?:\d+:)?\d{2}:\d{2})\] (.*)$/gm)].map((m) => ({ start: stampSeconds(m[1]) ?? 0, text: m[2] }));
   return at.map((s, i) => ({ ...s, end: at[i + 1]?.start ?? Math.max(s.start, duration ?? s.start) }));
@@ -11737,14 +11745,15 @@ function runHtml(runDir, opts, fresh) {
   if (!run2) return { error: `no video run in ${runDir} \u2014 fetch the video first` };
   const meta = { ...run2.meta, webpageUrl: redactUrls(run2.meta.webpageUrl) };
   const segments = run2.segments;
-  const pageDir = dirname3(opts.to);
+  const pageDir = dirname4(opts.to);
   const frames = opts.frames ? readFrames(runDir) : [];
   const chapters = [...meta.chapters ?? []].sort((a, b) => a.start - b.start);
   const lang = (opts.lang ?? meta.lang ?? meta.language ?? "en").toLowerCase().split(/[-_]/)[0];
   const L = lang === "fr" ? LABELS.fr : LABELS.en;
   const p = player(meta, pageDir, L);
-  const summary = opts.summary ? summaryToHtml(redactUrls(opts.summary).replace(/^\s*#\s[^\n]*\n/, ""), L) : void 0;
-  const overview = overviewHtml({ duration: meta.duration ?? Math.max(0, ...segments.map((s) => s.end)), segments, chapters, summary: opts.summary }, L);
+  const answer = opts.summary && redactUrls(opts.summary);
+  const summary = answer ? summaryToHtml(answer.replace(/^\s*#\s[^\n]*\n/, ""), L) : void 0;
+  const overview = overviewHtml({ duration: meta.duration ?? Math.max(0, ...segments.map((s) => s.end)), segments, chapters, summary: answer }, L);
   const facts = [
     meta.channel,
     meta.uploadDate,
@@ -11920,7 +11929,8 @@ hr{border:0;border-top:1px solid var(--line);margin:1.5rem 0}
 // src/serve.ts
 import { createReadStream, readdirSync as readdirSync8, statSync as statSync7 } from "fs";
 import { createServer } from "http";
-import { extname as extname2, join as join15, relative as relative2, resolve as resolve5, sep as sep3 } from "path";
+import { extname as extname2, join as join15, relative as relative2, resolve as resolve6, sep as sep3 } from "path";
+import { pipeline } from "stream";
 var TYPES = {
   ".html": "text/html; charset=utf-8",
   ".md": "text/markdown; charset=utf-8",
@@ -11943,12 +11953,23 @@ function servedPath(root, urlPath) {
     return void 0;
   }
   if (path.includes("\0")) return void 0;
-  const target = resolve5(root, `.${path.startsWith("/") ? path : `/${path}`}`);
+  const target = resolve6(root, `.${path.startsWith("/") ? path : `/${path}`}`);
   const rel = relative2(root, target);
   return rel.startsWith("..") || rel.split(sep3).includes("..") ? void 0 : target;
 }
+function send(res, path, status, head, range) {
+  const file = createReadStream(path, range);
+  file.once("error", () => {
+    if (!res.headersSent) res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" }).end("cannot be read");
+  });
+  file.once("open", () => {
+    res.writeHead(status, head);
+    pipeline(file, res, () => {
+    });
+  });
+}
 function serve(dir, port = 0) {
-  const root = resolve5(dir);
+  const root = resolve6(dir);
   const server = createServer((req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, { Allow: "GET, HEAD" }).end();
@@ -11984,14 +12005,14 @@ function serve(dir, port = 0) {
       }
       start = Math.max(0, start);
       end = Math.min(end, size - 1);
-      res.writeHead(206, { ...head, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": end - start + 1 });
-      if (req.method === "HEAD") res.end();
-      else createReadStream(path, { start, end }).pipe(res);
+      const part = { ...head, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": end - start + 1 };
+      if (req.method === "HEAD") res.writeHead(206, part).end();
+      else send(res, path, 206, part, { start, end });
       return;
     }
-    res.writeHead(200, { ...head, "Content-Length": size });
-    if (req.method === "HEAD") res.end();
-    else createReadStream(path).pipe(res);
+    const whole = { ...head, "Content-Length": size };
+    if (req.method === "HEAD") res.writeHead(200, whole).end();
+    else send(res, path, 200, whole);
   });
   return new Promise((done, fail2) => {
     server.once("error", fail2);
@@ -12003,7 +12024,7 @@ function serve(dir, port = 0) {
   });
 }
 function pagesIn(dir) {
-  const root = resolve5(dir);
+  const root = resolve6(dir);
   const out = [];
   const scan = (d, depth) => {
     let names;
@@ -12137,6 +12158,9 @@ var COMMAND_FLAGS = {
 var SPEC = { commands: COMMANDS, valueFlags: VALUE_FLAGS, boolFlags: BOOL_FLAGS, commandFlags: COMMAND_FLAGS };
 var YTDLP_STALE_DAYS = 60;
 var print = (text) => void process.stdout.write(redactUrls(text));
+async function flush() {
+  while (process.stdout.writableLength) await new Promise((done) => setTimeout(done, 5));
+}
 function fail(msg, code = EXIT_FAILURE) {
   process.stderr.write(redactUrls(`ultrawatch: ${msg}
 `));
@@ -12176,7 +12200,7 @@ function assertOurPage(to) {
   const st = statSync8(to, { throwIfNoEntry: false });
   if (!st || st.isFile() && !st.size || !st.isFile() && !st.isDirectory()) return;
   if (st.isDirectory()) fail(`${to} is a directory \u2014 name the page: --to ${join16(to, "page.html")}`);
-  if (!readFileSync12(to).includes(PAGE_MARK))
+  if (!isOurPage(readFileSync12(to).subarray(0, 1024).toString()))
     fail(`${to} exists and is not a page ultrawatch wrote: nothing was changed \u2014 pick another --to, or remove it first`);
 }
 function arity(args) {
@@ -12214,13 +12238,15 @@ async function run(args) {
     if (!query) usage("usage: ultrawatch search <query> [--out <dir>] [--limit <n>] [--json]");
     const limit = argInt(args, "limit", { min: 1 }) ?? 10;
     const labels = citeLabels(root, videoList(args));
-    const hits = searchVideoRuns(root, query, { limit, labels });
+    const unread = readVideoRun(root) ? unreadRun(root) : void 0;
+    const hits = unread === void 0 ? searchVideoRuns(root, query, { limit, labels }) : [];
     if (asJson) print(jsonLine({ dir: root, query, hits }));
     else for (const h of hits) print(`[${h.label} ${h.stamp}] ${h.title}${h.chapter ? ` \u2014 ${h.chapter}` : ""}
   ${h.url}
   ${h.text}
 
 `);
+    if (unread !== void 0) fail(`the last \`list\` could not read this video (${unread}): what an earlier one read was not searched`);
     if (!hits.length) fail(nothingFound(root, query, labels));
     return;
   }
@@ -12230,6 +12256,7 @@ async function run(args) {
     const effort = argValue(args, "effort") ?? "med";
     if (!(effort in FRAME_EFFORT)) usage(`--effort must be low, med or high, not "${effort}"`);
     let runDir;
+    let signed;
     if (isLocalVideo(target)) {
       const r2 = await fetchLocalRun(target, root, { lang: argValue(args, "lang") });
       if (!r2.ok) fail(`no transcript for ${target}: ${r2.reason}`);
@@ -12238,9 +12265,10 @@ async function run(args) {
       const r2 = await fetchVideoRun(target, root, { lang: argValue(args, "lang") });
       if (!r2.ok) fail(`no transcript for ${target}: ${r2.reason}`);
       runDir = r2.dir;
-    } else runDir = existsSync10(join16(root, target, "meta.json")) ? join16(root, target) : resolve6(target);
+      if (r2.meta.signed) signed = target;
+    } else runDir = existsSync10(join16(root, target, "meta.json")) ? join16(root, target) : resolve7(target);
     const localFile = localFileOf(runDir);
-    const r = localFile ? await extractLocalFrames(runDir, localFile, { effort }) : await extractFrames(runDir, { effort });
+    const r = localFile ? await extractLocalFrames(runDir, localFile, { effort }) : await extractFrames(runDir, { effort, url: signed });
     if (!r.ok) {
       if (asJson) print(jsonLine(r));
       fail(r.reason);
@@ -12271,6 +12299,7 @@ async function run(args) {
 ${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(12)}${v.title}` : `not read \u2014 ${v.reason}`}`).join("\n")}
 `
       );
+    await flush();
     if (!r.ok) fail(r.reason);
     return;
   }
@@ -12284,7 +12313,7 @@ ${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(1
     } catch {
       return fail(`cannot read ${file}`);
     }
-    const r = checkAnswer(resolve6(dir), answer, { videos });
+    const r = checkAnswer(resolve7(dir), answer, { videos });
     if ("error" in r) fail(r.error);
     const failing = r.problems.filter((p) => !NOTE_KINDS.has(p.kind));
     if (asJson) print(jsonLine({ ok: failing.length === 0, ...r }));
@@ -12297,6 +12326,7 @@ ${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(1
       for (const p of r.problems) print(`  ${p.line ? `line ${p.line}` : "note"}: ${p.message}
 `);
     }
+    await flush();
     if (failing.length) process.exit(EXIT_FAILURE);
     return;
   }
@@ -12313,7 +12343,7 @@ ${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(1
       }
     }
     const toFlag = argValue(args, "to");
-    if (toFlag !== void 0 && !isNoWrite()) assertOurPage(resolve6(toFlag));
+    if (toFlag !== void 0 && !isNoWrite()) assertOurPage(resolve7(toFlag));
     let runDir;
     let fresh;
     if (isLocalVideo(target) || /^https?:\/\//i.test(target)) {
@@ -12322,8 +12352,8 @@ ${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(1
       if (!r2.ok) fail(`no transcript for ${target}: ${r2.reason}`);
       runDir = r2.dir;
       if (isNoWrite() && !r2.reused) fresh = { meta: r2.meta, segments: segmentsOf(r2.markdown ?? "", r2.meta.duration) };
-    } else runDir = existsSync10(join16(root, target, "meta.json")) ? join16(root, target) : resolve6(target);
-    const to = resolve6(toFlag ?? join16(runDir, "index.html"));
+    } else runDir = existsSync10(join16(root, target, "meta.json")) ? join16(root, target) : resolve7(target);
+    const to = resolve7(toFlag ?? join16(runDir, "index.html"));
     const opts = { summary, to, lang: argValue(args, "lang"), follow: argBool(args, "follow"), frames: argBool(args, "frames") };
     const r = runHtml(runDir, opts, fresh);
     if ("error" in r) fail(r.error);
@@ -12344,7 +12374,7 @@ ${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(1
     return;
   }
   if (cmd === "serve") {
-    const dir = resolve6(args.positional[0] ?? ".");
+    const dir = resolve7(args.positional[0] ?? ".");
     const port = argInt(args, "port", { min: 0 }) ?? 8765;
     let url;
     try {
