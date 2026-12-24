@@ -58,6 +58,11 @@ describe("the overview", () => {
     ]);
   });
 
+  it("reads the sections of a summary written with Windows line ends", () => {
+    expect(summarySections(summary.replace(/\n/g, "\r\n"))).toEqual(summarySections(summary));
+    expect(summarySections(summary).length).toBeGreaterThan(2);
+  });
+
   it("prefers the video's own chapters", () => {
     const chapters = [
       { start: 600, end: 3600, title: "Two" },

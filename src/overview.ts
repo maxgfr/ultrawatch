@@ -58,7 +58,7 @@ export function summarySections(md: string): { title: string; stamps: number[] }
   const close = () => {
     if (cur) out.push({ title: cur.title, stamps: citedSeconds(cur.lines.join("\n")) });
   };
-  for (const line of md.split("\n")) {
+  for (const line of md.split(/\r\n?|\n/)) {
     const h = /^##\s+(.*)$/.exec(line);
     if (h) {
       close();
