@@ -159,6 +159,11 @@ const YTDLP_STALE_DAYS = 60;
 /** Everything printed goes through here or `fail`: no signed link or credential leaves with it. */
 const print = (text: string) => void process.stdout.write(redactUrls(text));
 
+/** Waits until a slow reader has taken all that was printed: `process.exit` drops what is still in the pipe's buffer. */
+async function flush(): Promise<void> {
+  while (process.stdout.writableLength) await new Promise((done) => setTimeout(done, 5));
+}
+
 function fail(msg: string, code = EXIT_FAILURE): never {
   process.stderr.write(redactUrls(`ultrawatch: ${msg}\n`));
   process.exit(code);
@@ -320,6 +325,7 @@ async function run(args: CommandArgs): Promise<void> {
       print(
         `${r.corpus}\n${r.videos.map((v) => `  ${v.label.padEnd(4)}${v.dir ? `${(v.via ?? "").padEnd(12)}${v.title}` : `not read — ${v.reason}`}`).join("\n")}\n`,
       );
+    await flush();
     if (!r.ok) fail(r.reason);
     return;
   }
@@ -344,6 +350,7 @@ async function run(args: CommandArgs): Promise<void> {
       else print(`ultrawatch check: ${plural(failing.length, "problem")} in ${file} (${head})\n`);
       for (const p of r.problems) print(`  ${p.line ? `line ${p.line}` : "note"}: ${p.message}\n`);
     }
+    await flush();
     if (failing.length) process.exit(EXIT_FAILURE);
     return;
   }

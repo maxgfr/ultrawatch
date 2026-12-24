@@ -260,6 +260,17 @@ describe("check", () => {
     expect(j.problems.map((p: { kind: string }) => p.kind)).toEqual(["uncited", "unknown-video", "past-end", "no-segment"]);
   });
 
+  it("waits for a slow reader to take the whole report before it exits", async () => {
+    let waiting = 3;
+    Object.defineProperty(process.stdout, "writableLength", { configurable: true, get: () => (waiting ? waiting-- : 0) });
+    try {
+      expect(await run(["check", TED, join(TED, "answer.bad.md"), "--json"])).toBe(1);
+      expect(waiting).toBe(0);
+    } finally {
+      delete (process.stdout as unknown as Record<string, unknown>).writableLength;
+    }
+  });
+
   it("fails plainly on a missing answer or a directory that is no run", async () => {
     expect(await run(["check", TED, join(dir, "nope.md")])).toBe(1);
     expect(stderr()).toContain("cannot read");
