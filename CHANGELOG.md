@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [1.9.2](https://github.com/maxgfr/ultrawatch/compare/v1.9.1...v1.9.2) (2026-12-24)
+
+### Bug Fixes
+
+* **check:** count the words of a link ([1edb061](https://github.com/maxgfr/ultrawatch/commit/1edb06130df5aef5a10353296af5364e2a383474))
+* **check:** do not ground an answer on an unread video named by its directory ([0dc496a](https://github.com/maxgfr/ultrawatch/commit/0dc496aaf1b89094feecd27866175973e25a10b5))
+* **cli:** print the whole report before exiting ([c59b997](https://github.com/maxgfr/ultrawatch/commit/c59b9976160c2dc467832481b21cf7d622d31d98))
+* **frames:** download the video from the signed address given ([911445c](https://github.com/maxgfr/ultrawatch/commit/911445cc61cb9f2cb2766643a011b3b652a6ba5f))
+* **html:** embed YouTube only for a video that is on YouTube ([9e6d7fa](https://github.com/maxgfr/ultrawatch/commit/9e6d7fa9121a47e3dcc4c5d788cb7cac4746e8f4))
+* **html:** keep a file that only mentions a generated page ([591ba4a](https://github.com/maxgfr/ultrawatch/commit/591ba4ac260db728b0fbeb641bce4a22f489cc0e))
+* **html:** mask the signed links of a summary in the overview too ([154609c](https://github.com/maxgfr/ultrawatch/commit/154609cde5b220e629199b6a771e453fc6f213cb))
+* **html:** read the sections of a summary with Windows line ends ([73b13c0](https://github.com/maxgfr/ultrawatch/commit/73b13c0af8db4702c9a1a6531c98804e06792736))
+* **serve:** go on when a file cannot be read ([6376414](https://github.com/maxgfr/ultrawatch/commit/6376414486105b468b7bedc2bb961040321b2d69))
+
 ## [1.9.1](https://github.com/maxgfr/ultrawatch/compare/v1.9.0...v1.9.1) (2026-12-23)
 
 ### Bug Fixes
