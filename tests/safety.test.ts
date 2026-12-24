@@ -180,6 +180,24 @@ describe("signed links and credentials", () => {
     expect(page).not.toContain(SECRET);
   });
 
+  it("are used to download the frames of the video they open", async () => {
+    const downloads: (string | undefined)[] = [];
+    const read = ytdlp({ id: "talk", extractor_key: "Generic", webpage_url: URL });
+    setVideoDeps({
+      run: async (cmd, args, opts) => {
+        if (args.includes("-J") || args[args.indexOf("-o") + 1]?.includes("sub")) return read(cmd, args, opts);
+        downloads.push(opts?.input);
+        return down(cmd, args, opts);
+      },
+      have: () => true,
+    });
+    expect(await run(["frames", URL, "--out", dir])).toBe(1);
+    // The download is tried, from the address given: this one is down.
+    expect(stderr()).toContain("the video download failed");
+    expect(downloads[0]).toContain(`signature=${SECRET}`);
+    expect(stdout() + stderr()).not.toContain(SECRET);
+  });
+
   it("leave an ordinary address as it is", async () => {
     setVideoDeps({ run: ytdlp(), have: () => true });
     expect(await run(["fetch", ZOO, "--out", dir])).toBe(0);

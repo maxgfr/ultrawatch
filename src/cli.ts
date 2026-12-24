@@ -276,6 +276,7 @@ async function run(args: CommandArgs): Promise<void> {
     const effort = argValue(args, "effort") ?? "med";
     if (!(effort in FRAME_EFFORT)) usage(`--effort must be low, med or high, not "${effort}"`);
     let runDir: string;
+    let signed: string | undefined;
     if (isLocalVideo(target)) {
       const r = await fetchLocalRun(target, root, { lang: argValue(args, "lang") });
       if (!r.ok) fail(`no transcript for ${target}: ${r.reason}`);
@@ -284,12 +285,14 @@ async function run(args: CommandArgs): Promise<void> {
       const r = await fetchVideoRun(target, root, { lang: argValue(args, "lang") });
       if (!r.ok) fail(`no transcript for ${target}: ${r.reason}`);
       runDir = r.dir;
+      // The run keeps no copy of a signature: the video is downloaded from the address just given.
+      if (r.meta.signed) signed = target;
     } else runDir = existsSync(join(root, target, "meta.json")) ? join(root, target) : resolve(target);
     // A run read from disk takes its frames from the same file, not from the site.
     const localFile = localFileOf(runDir);
     const r = localFile
       ? await extractLocalFrames(runDir, localFile, { effort: effort as FrameEffort })
-      : await extractFrames(runDir, { effort: effort as FrameEffort });
+      : await extractFrames(runDir, { effort: effort as FrameEffort, url: signed });
     if (!r.ok) {
       if (asJson) print(jsonLine(r));
       fail(r.reason);
