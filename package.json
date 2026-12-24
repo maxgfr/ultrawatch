@@ -64,7 +64,7 @@
     "tsup": "^8.5.1",
     "typescript": "^7.1.2",
     "vitest": "^4.1.12",
-    "@maxgfr/webindex": "https://codeload.github.com/maxgfr/webindex/tar.gz/935001e20d79b8d4b7a01df72981212cdc5e44c4"
+    "@maxgfr/webindex": "https://codeload.github.com/maxgfr/webindex/tar.gz/8f4e5589753a8768f7bb187e975a5f014e18056c"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
