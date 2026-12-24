@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -38,6 +38,19 @@ describe("serve", () => {
     expect(await part.text()).toBe("2345");
     expect((await fetch(`${url}missing.html`)).status).toBe(404);
     expect((await fetch(url, { method: "POST" })).status).toBe(405);
+  });
+
+  it.skipIf(process.getuid?.() === 0)("refuses a file it cannot read, and goes on", async () => {
+    const locked = join(dir, "locked.webm");
+    writeFileSync(locked, "0123456789");
+    chmodSync(locked, 0o000);
+    try {
+      expect((await fetch(`${url}locked.webm`)).status).toBe(403);
+      expect((await fetch(`${url}locked.webm`, { headers: { Range: "bytes=2-5" } })).status).toBe(403);
+      expect((await fetch(`${url}page.html`)).status).toBe(200);
+    } finally {
+      rmSync(locked);
+    }
   });
 
   it("lists the pages it serves", () => {

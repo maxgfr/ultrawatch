@@ -2,8 +2,9 @@
 // embed plays (it refuses a page opened from disk) and the local video seeks.
 // Read-only, this machine only, nothing outside <dir>; byte ranges for video.
 import { createReadStream, readdirSync, type Stats, statSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, type OutgoingHttpHeaders, type Server, type ServerResponse } from "node:http";
 import { extname, join, relative, resolve, sep } from "node:path";
+import { pipeline } from "node:stream";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -32,6 +33,18 @@ export function servedPath(root: string, urlPath: string): string | undefined {
   const target = resolve(root, `.${path.startsWith("/") ? path : `/${path}`}`);
   const rel = relative(root, target);
   return rel.startsWith("..") || rel.split(sep).includes("..") ? undefined : target;
+}
+
+/** Answers with a file, closed as soon as the browser leaves. One that cannot be read is refused, and stops nothing. */
+function send(res: ServerResponse, path: string, status: number, head: OutgoingHttpHeaders, range?: { start: number; end: number }): void {
+  const file = createReadStream(path, range);
+  file.once("error", () => {
+    if (!res.headersSent) res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" }).end("cannot be read");
+  });
+  file.once("open", () => {
+    res.writeHead(status, head);
+    pipeline(file, res, () => {});
+  });
 }
 
 export function serve(dir: string, port = 0): Promise<{ server: Server; url: string }> {
@@ -71,14 +84,14 @@ export function serve(dir: string, port = 0): Promise<{ server: Server; url: str
       }
       start = Math.max(0, start);
       end = Math.min(end, size - 1);
-      res.writeHead(206, { ...head, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": end - start + 1 });
-      if (req.method === "HEAD") res.end();
-      else createReadStream(path, { start, end }).pipe(res);
+      const part = { ...head, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": end - start + 1 };
+      if (req.method === "HEAD") res.writeHead(206, part).end();
+      else send(res, path, 206, part, { start, end });
       return;
     }
-    res.writeHead(200, { ...head, "Content-Length": size });
-    if (req.method === "HEAD") res.end();
-    else createReadStream(path).pipe(res);
+    const whole = { ...head, "Content-Length": size };
+    if (req.method === "HEAD") res.writeHead(200, whole).end();
+    else send(res, path, 200, whole);
   });
   return new Promise((done, fail) => {
     server.once("error", fail);
