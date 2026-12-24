@@ -291,6 +291,9 @@ export interface HtmlOptions {
 /** In the head of every page: what tells a page of ours from any other file. */
 export const PAGE_MARK = '<meta name="generator" content="ultrawatch">';
 
+/** Is this a page `runHtml` wrote? A note about one, or a page that quotes its markup in the body, is not. */
+export const isOurPage = (text: string): boolean => text.startsWith("<!DOCTYPE html>\n<html ") && text.split("</head>")[0]!.includes(PAGE_MARK);
+
 export type VideoRun = NonNullable<ReturnType<typeof readVideoRun>>;
 
 /** The segments of a TRANSCRIPT.md that was never written: a paragraph runs until the next one, to the second. */

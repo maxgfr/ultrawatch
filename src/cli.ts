@@ -43,7 +43,7 @@ import {
   type VideoRunner,
   ytdlpVersionAge,
 } from "./engine.js";
-import { PAGE_MARK, runHtml, segmentsOf, type VideoRun } from "./html.js";
+import { isOurPage, runHtml, segmentsOf, type VideoRun } from "./html.js";
 import { pagesIn, serve } from "./serve.js";
 import { VERSION } from "./version.js";
 
@@ -217,7 +217,7 @@ function assertOurPage(to: string): void {
   const st = statSync(to, { throwIfNoEntry: false });
   if (!st || (st.isFile() && !st.size) || (!st.isFile() && !st.isDirectory())) return;
   if (st.isDirectory()) fail(`${to} is a directory — name the page: --to ${join(to, "page.html")}`);
-  if (!readFileSync(to).includes(PAGE_MARK))
+  if (!isOurPage(readFileSync(to).subarray(0, 1024).toString()))
     fail(`${to} exists and is not a page ultrawatch wrote: nothing was changed — pick another --to, or remove it first`);
 }
 

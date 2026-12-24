@@ -77,6 +77,8 @@ describe("html --to", () => {
       ["talk.mp4", "\0\0 the only copy of the video"],
       ["answer.md", "# My notes\n"],
       ["site.html", "<!doctype html><title>Mine</title>"],
+      ["how-to.md", '# How a page is told apart\n\n```html\n<meta name="generator" content="ultrawatch">\n```\n'],
+      ["quoting.html", '<!DOCTYPE html>\n<html lang="en"><head><title>Mine</title></head><body><meta name="generator" content="ultrawatch"></body></html>'],
     ] as const) {
       const to = join(dir, name);
       writeFileSync(to, content);
@@ -85,7 +87,7 @@ describe("html --to", () => {
       expect(readFileSync(to, "utf8"), name).toBe(content);
     }
     expect(await run(["html", TED, "--to", dir])).toBe(1);
-    expect(readdirSync(dir).sort()).toEqual(["answer.md", "site.html", "talk.mp4"]);
+    expect(readdirSync(dir).sort()).toEqual(["answer.md", "how-to.md", "quoting.html", "site.html", "talk.mp4"]);
   });
 
   it("refuses before the video is fetched", async () => {
