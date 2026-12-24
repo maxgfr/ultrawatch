@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { checkAnswer, NOTE_KINDS, runKey } from "./check.js";
+import { checkAnswer, NOTE_KINDS, runKey, unreadRun } from "./check.js";
 import {
   argBool,
   argInt,
@@ -261,9 +261,11 @@ async function run(args: CommandArgs): Promise<void> {
     if (!query) usage("usage: ultrawatch search <query> [--out <dir>] [--limit <n>] [--json]");
     const limit = argInt(args, "limit", { min: 1 }) ?? 10;
     const labels = citeLabels(root, videoList(args));
-    const hits = searchVideoRuns(root, query, { limit, labels });
+    const unread = readVideoRun(root) ? unreadRun(root) : undefined;
+    const hits = unread === undefined ? searchVideoRuns(root, query, { limit, labels }) : [];
     if (asJson) print(jsonLine({ dir: root, query, hits }));
     else for (const h of hits) print(`[${h.label} ${h.stamp}] ${h.title}${h.chapter ? ` — ${h.chapter}` : ""}\n  ${h.url}\n  ${h.text}\n\n`);
+    if (unread !== undefined) fail(`the last \`list\` could not read this video (${unread}): what an earlier one read was not searched`);
     if (!hits.length) fail(nothingFound(root, query, labels));
     return;
   }

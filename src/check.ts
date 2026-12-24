@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   citationTokensIn,
   collectCitations,
@@ -102,6 +102,12 @@ function checked(label: string, dir: string): CheckedVideo {
   };
 }
 
+/** Why the last `list` could not read this one video of its corpus, if it could not: what an earlier one read grounds nothing. */
+export function unreadRun(dir: string): string | undefined {
+  const run = resolve(dir);
+  return unreadInCorpus(dirname(run)).get(basename(run));
+}
+
 /**
  * The videos a directory holds, by label: a single video's run as V1; a
  * corpus's V1…Vn (corpus.json); or, for videos fetched one by one into one
@@ -118,7 +124,10 @@ export function videosOf(dir: string, videos?: string[]): Map<string, CheckedVid
     videos.forEach((id, i) => out.set(`V${i + 1}`, read(`V${i + 1}`, id)));
     return out;
   }
-  if (readVideoRun(dir)) return new Map([["V1", checked("V1", dir)]]);
+  if (readVideoRun(dir)) {
+    const unread = unreadRun(dir);
+    return new Map([["V1", unread === undefined ? checked("V1", dir) : { label: "V1", unread }]]);
+  }
   if (existsSync(join(dir, "corpus.json"))) {
     const corpus = readJson<Corpus>(join(dir, "corpus.json"));
     if (!Array.isArray(corpus?.videos)) return { error: `${join(dir, "corpus.json")} is not a readable corpus — run \`ultrawatch list\` again` };

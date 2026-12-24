@@ -226,6 +226,13 @@ describe("a list that could not be read again", () => {
     expect(await run(["search", "elephants", "--out", dir, "--json"])).toBe(1);
     expect(JSON.parse(stdout()).hits).toEqual([]);
     expect(stderr()).toContain("V1: video unavailable");
+    // Nor when the video's own directory is named instead of the corpus.
+    const alone = join(dir, "jNQXAC9IVRw");
+    expect(await run(["check", alone, join(dir, "a.md")])).toBe(1);
+    expect(stdout()).toContain("V1 was never read (video unavailable)");
+    expect(await run(["search", "elephants", "--out", alone, "--json"])).toBe(1);
+    expect(JSON.parse(stdout()).hits).toEqual([]);
+    expect(stderr()).toContain("could not read this video (video unavailable)");
   });
 
   it("does again once that video has been read by itself", async () => {
